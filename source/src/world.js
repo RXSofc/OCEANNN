@@ -181,7 +181,7 @@ function makeWorld(D, T, flyPts, POSES) {
       if (hy >= 0 && hy < NY / 2 && hx > 0 && hx < NX / 2 - 1 && hz > 0 && hz < NZ / 2 - 1) kelpAbs[hx + NX / 2 * (hy + NY / 2 * hz)] += 0.17;
     }
   };
-  const KELPZ = [[-32, -5, 13, 0.85], [0, -86, 46, 1], [72, -26, 27, 0.9], [-60, -4, 11, 0.8], [0, -36, 12, 0.55], [-17, -8, 6, 0.8], [15, -8, 6, 0.8], [-4, 120, 20, 0.4], [-45, -63, 15, 0.9], [62, -26, 12, 0.9], [-100, 70, 30, 0.8], [100, 60, 30, 0.8], [-95, -90, 32, 0.8], [105, -85, 30, 0.7],
+  const KELPZ = [[-32, -5, 13, 0.85], [0, -86, 46, 1], [72, -26, 27, 0.9], [-60, -4, 11, 0.8], [0, -36, 12, 0.55], [-17, -8, 6, 0.8], [15, -8, 6, 0.8], [-4, 120, 20, 0.4], [-45, -63, 15, 0.9], [62, -26, 12, 0.9], [-100, 70, 30, 0.8], [100, 60, 30, 0.8], [-95, -90, 32, 0.8], [105, -85, 30, 0.7], [57, -15, 5, 0.75], // RIXXS BEDAH #2: kelp clump at the ship's stern
     [115, -15, 16, 0.9]]; // RIXXS expansion: a dense kelp grove on the empty far-east flats (a manta circles it)
   const NOKELP = [[-5, -106.5, 8], [4.6, -109.4, 10], [14.2, -112.3, 12], [-26, -100, 6], [-20.5, -101.7, 4.5], [-14.8, -104.5, 6], [-7.5, -107.8, 7], [4, 112, 11], [2, 4, 15], [42, 22, 12], [6, 78, 19], [-58, -16, 8], [9, -66, 9], [8, -76, 8], [35, -94, 17], [24, -79, 7], [17, -71, 6.5], [-5, -56, 7], [0, -62, 7.5], [10, -72, 7.5], [20, -82, 7]]; // RIXXS: [35,-94,17] + next two carve out the Signal Tower plaza + its NE approach lane from POSE 4 (tower build below); last four open the SW approach lane from the Sunken Temple (-10.5,-50.5) to the plaza, so the tower is reachable kelp-free from the temple/ruins side too (playtest fix 2026-12-03)
   const kelpDens = (x, z) => {
@@ -391,7 +391,11 @@ function makeWorld(D, T, flyPts, POSES) {
   // The whale fluke's own solid (mesh 10 above) is NOT modified by any of this.
   // ==========================================================================
   rseed(16);
-  const glintAt = (x, y, z, n, r, h0, h1, hue0, hue1, sMax) => { for (let i = 0; i < n; i++) glint(x + rr(-r, r), y + rr(h0, h1), z + rr(-r, r), 0, rnd(), hue0 + rnd() * (hue1 - hue0), rr(0.015, sMax), 0); };
+  // RIXXS BEACON PULSE: the optional `flag` fills the glint's spare 8th
+  // component (b.w in vsGl — 0 = ordinary twinkle, 1 = beacon halo group,
+  // 2 = beacon beam group; see rixxsBeaconPulse in shaders.js). `sMin` raises
+  // the size floor for the beacon's soft outer shell.
+  const glintAt = (x, y, z, n, r, h0, h1, hue0, hue1, sMax, flag = 0, sMin = 0.015) => { for (let i = 0; i < n; i++) glint(x + rr(-r, r), y + rr(h0, h1), z + rr(-r, r), 0, rnd(), hue0 + rnd() * (hue1 - hue0), rr(sMin, sMax), flag); };
 
   // ==========================================================================
   // RIXXS: ARCHITECTURE helpers — real built geometry, added after the
@@ -436,14 +440,123 @@ function makeWorld(D, T, flyPts, POSES) {
   // plane (width axis (0.36, -0.93) from its yaw) — a flat sparkle arc hugging the base.
   { const gyB = gy(-5, -4); for (let i = 0; i < 16; i++) { const a = PI * (0.08 + 0.84 * i / 15); glint(-5 + 0.36 * cos(a) * 6.5, gyB + 1 + sin(a) * 6.5, -4 - 0.93 * cos(a) * 6.5, 0, rnd(), rnd() * 0.28, rr(0.025, 0.05), 0); } }
 
-  // --- Projects x3 (ship): a crystal cluster (branching coral, mat 5) on a rock
-  // pedestal at each artifact anchor on/around the hull, with cyan glints.
-  const projCrystals = [[52, -25, 0, 8, 1.9], [59, -20, 9, 7, 2.1], [66, -24, 16, 9, 1.8]];
-  for (const pc of projCrystals) {
-    solid(0, pc[0], pc[1] - 0.9, pc[2], 1.15, qRand(), 1, rnd(), 1, 0);
-    solid(pc[3], pc[0], pc[1] - 0.2, pc[2], pc[4], qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
-    glintAt(pc[0], pc[1] - 0.4, pc[2], 8, 1.3, 0.6, 1.9, 0.62, 0.78, 0.045);
+  // --- Projects x3 (ship) — BEDAH #2 (2026-12-03): the generic crystal
+  // clusters are REPLACED by a themed object per artifact, and the wreck zone
+  // is dressed so it no longer reads empty around the hull. Ship survey
+  // (ship-local -> world via the hull instance transform): the bow points
+  // +z (stem (58.4,-21.4,23.2), bowsprit tip z 31.4), the stern -z
+  // (58.1,-17.2,-10.5); the hull heels to port, so the EAST rail rides high
+  // (y -17.5..-21) and the west rail dips to the seabed. In ship-local terms
+  // the anchors are: A1 (-5.8,-0.1,+7.9) = seabed just west of the dipped
+  // rail by the mainmast; A2 (2.7,3.3,-0.6) = ON the midship deck;
+  // A3 (10,-2,-6.2) = seabed east of the bow. Object bases hang off the same
+  // anchor Y values the old pedestals used (playtested grounding).
+  // A coin disc: COLUMN mesh in mat 6 — the only material whose ts is a true
+  // Y scale, so it is the only way to mint a FLAT disc (sc ~0.3, ts 0.24 ->
+  // 0.3 m across, 0.07 m thick); the gold glints do the "gold" work.
+  const coin = (x, y, z, s) => solid(13, x, y, z, s, qMul(qAxis(0, 1, 0, rnd() * TAU), qMul(qAxis(1, 0, 0, rr(-0.6, 0.6)), qAxis(0, 0, 1, rr(-0.6, 0.6)))), 6, rnd(), 0.24, 0);
+
+  // Artifact 1 (52,-25,0): GOLD COIN PILE — a low rock mound heaped with
+  // coin discs following its dome, a spill of coins down the west slope,
+  // and a dense gold glint dusting over the heap.
+  {
+    const mY = -26.55; // mound centre (boulder sc 2.3, dome top ~-24.4)
+    solid(0, 52, mY, 0, 2.3, qRand(), 1, rnd(), 1, 0);
+    const rings = [[0, 1], [0.55, 6], [1.05, 9], [1.5, 11], [1.85, 9]];
+    for (const [r, n] of rings) for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + rnd() * 0.5, cr = r * rr(0.85, 1.05);
+      coin(52 + cos(a) * cr, mY + sqrt(max(2.2 * 2.2 - cr * cr, 0)) - 0.07, 0 + sin(a) * cr, rr(0.26, 0.36));
+    }
+    for (let i = 0; i < 10; i++) { const t = i / 9; coin(50.1 - t * 1.8, -25.7 - t * 2.0, rr(-1.1, 1.3), rr(0.24, 0.33)); } // spill down the west slope
+    glintAt(52, -25.3, 0, 42, 1.9, 0.15, 1.25, 0, 0.28, 0.05);   // dense gold over the heap
+    glintAt(49.2, -26.8, 0.3, 10, 1.1, 0.1, 0.9, 0, 0.28, 0.045); // gold along the spill
   }
+
+  // Artifact 2 (59,-20,9): TREASURE CHEST on a stone plinth on the midship
+  // deck — wood BOX body, lid swung open 35 degrees about the back (+x) top
+  // edge, two cut-stone strap bands over the body, a gold glint spill
+  // pouring out of the mouth and a small coin pile in front (-x).
+  {
+    const cx = 59, cz = 9, plinthTop = -20.1, bodyS = 1.5;
+    slab(cx, plinthTop - 0.25, cz, 3.0, 0.5, QI, 0.5); // display plinth
+    const bodyTop = plinthTop + bodyS - 0.12;          // body sunk 0.12 into the plinth
+    solid(12, cx, plinthTop + bodyS / 2 - 0.12, cz, bodyS, QI, 3, 0.5, 1, 0); // wood body
+    solid(12, cx + 0.555, bodyTop + 1.043, cz, bodyS, qAxis(0, 0, 1, -0.6), 3, 0.55, 1, 0); // lid, open ~35 deg on the back hinge
+    beam(cx, bodyTop + 0.06, cz - 0.45, 1.66, 0.15, QI, 0.4);  // strap bands (cut stone reads as iron in the blue)
+    beam(cx, bodyTop + 0.06, cz + 0.45, 1.66, 0.15, QI, 0.62);
+    slab(cx - 0.82, plinthTop + 0.72, cz, 0.34, 0.52, QI, 0.5); // front clasp
+    glintAt(cx - 0.4, bodyTop + 0.1, cz, 8, 0.75, 0, 0.5, 0, 0.28, 0.05);        // glow in the open mouth
+    glintAt(cx - 1.3, plinthTop + 0.5, cz, 12, 0.8, 0, 0.8, 0, 0.28, 0.05);      // spill cascade
+    glintAt(cx - 1.95, plinthTop + 0.05, cz, 10, 0.9, 0, 0.4, 0, 0.28, 0.045);   // spill pool
+    for (let i = 0; i < 12; i++) coin(cx - 1.85 + rr(-0.7, 0.7), plinthTop + 0.03, cz + rr(-0.8, 0.8), rr(0.24, 0.34)); // coin pile in front
+  }
+
+  // Artifact 3 (66,-24,16): THE GREAT ANCHOR — standing upright on the
+  // seabed east of the bow, half-buried by its flukes. Cut stone (mat 6 is
+  // the only stretchable kit; ancient anchors were stone anyway): flat BEAM
+  // shank, BEAM stock across the top, two angled BEAM arms at the base, a
+  // glint ring at the crown and a sagging glint chain to the bow stem.
+  {
+    const ax = 66, az = 16;
+    beam(ax, -24.0, az, 4.4, 0.6, qAxis(0, 0, 1, PI / 2), 0.5);        // shank: spans y -26.2..-21.8 (base buried)
+    beam(ax, -22.3, az, 2.3, 0.42, qAxis(0, 1, 0, PI / 2), 0.55);      // stock, along z near the top
+    beam(ax - 1.0, -25.8, az, 2.6, 0.5, qAxis(0, 0, 1, -0.62), 0.5);   // west fluke arm, tip rising
+    beam(ax + 1.0, -25.8, az, 2.6, 0.5, qAxis(0, 0, 1, 0.62), 0.58);   // east fluke arm
+    slab(ax - 1.9, -24.35, az + 1.3, 1.2, 0.5, qAxis(0, 1, 0, 0.7), 0.4); // rubble at the base
+    slab(ax + 2.0, -24.4, az - 1.1, 1.4, 0.45, qAxis(0, 1, 0, 2.2), 0.6);
+    slab(ax + 0.4, -24.45, az + 2.1, 1.0, 0.4, qAxis(0, 1, 0, 1.3), 0.33);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; glint(ax + cos(a) * 0.55, -21.45 + sin(a) * 0.55, az, 0, rnd(), rr(0.62, 0.76), rr(0.03, 0.05), 0); } // the ring, as a circle of glints
+    for (let i = 0; i <= 9; i++) { const t = i / 9; glint(66 + (59.8 - 66) * t, -21.6 - sin(t * PI) * 1.1, 16 + (22.2 - 16) * t, 0, rnd(), rr(0.6, 0.75), rr(0.028, 0.045), 0); } // chain to the bow stem (58.4,-21.4,23.2), sagging
+  }
+
+  // --- BEDAH #2 dressing: cargo spill + wreck debris around the hull, so
+  // the zone reads lived-in. Barrels are the barrel-profile lathe (mesh 4)
+  // in wood; crates are wood BOX cubes; everything sits on gy() (the real
+  // seabed) except the hull-rail colonisation, which uses surveyed points.
+  rseed(23);
+  const barrel = (x, z, tipped) => { const sc = rr(0.9, 1.05), q = tipped ? qMul(qAxis(0, 1, 0, rnd() * TAU), qAxis(1, 0, 0, 1.5)) : qAxis(0, 1, 0, rnd() * TAU); solid(4, x, gy(x, z) + (tipped ? 0.5 : -0.05), z, sc, q, 3, rnd(), 1, 0); };
+  const crate = (x, z, sc) => solid(12, x, gy(x, z) + sc / 2 - 0.12, z, sc, qMul(qAxis(0, 1, 0, rnd() * TAU), qAxis(0, 0, 1, rr(-0.1, 0.1))), 3, rnd(), 1, 0);
+  // west spill cluster (dipped side, by Artifact 1)
+  barrel(49.6, 3.4, 0); barrel(50.9, 5.4, 0); barrel(48.7, 6.6, 1); barrel(51.6, 2.0, 1);
+  crate(47.9, 4.8, 1.3); crate(50.3, 8.8, 1.1);
+  glintAt(50, gy(50, 5) + 0.2, 5, 7, 1.8, 0, 0.8, 0, 0.28, 0.04); // gold dust over the west spill
+  // stern-east cargo trail toward the debris field (71,-5)
+  barrel(64.2, -4.2, 0); barrel(66.8, -6.2, 1); barrel(68.6, -3.6, 0);
+  crate(63.2, -7.6, 1.25); crate(70.2, -5.4, 1.05);
+  { // broken-open crate: tilted body + lid slab leaning off + coin/glint spill
+    const bx = 67.2, bz = -9.2, bg = gy(bx, bz);
+    solid(12, bx, bg + 0.5, bz, 1.25, qMul(qAxis(0, 1, 0, 0.5), qAxis(0, 0, 1, 0.18)), 3, rnd(), 1, 0);
+    solid(12, bx + 1.15, bg + 0.5, bz + 0.6, 1.15, qMul(qAxis(0, 1, 0, 0.9), qAxis(0, 0, 1, 0.95)), 3, rnd(), 1, 0);
+    for (let i = 0; i < 6; i++) coin(bx - 0.9 + rr(-0.5, 0.5), bg + 0.05, bz - 0.7 + rr(-0.6, 0.6), rr(0.24, 0.32));
+    glintAt(bx - 0.4, bg + 0.25, bz - 0.3, 12, 1.0, 0, 0.7, 0, 0.28, 0.045);
+  }
+  glintAt(66, gy(66, -6) + 0.2, -6, 7, 1.8, 0, 0.8, 0.62, 0.78, 0.04); // cyan dust on the cargo trail
+  // fallen mast: the tall tube lathe (mesh 5) in wood, laid diagonally on
+  // the seabed east of the hull + its snapped base section standing nearby.
+  // (The ship mesh already carries two standing masts; a thin spar is not
+  // instanceable in this kit, so the spar is the tapered lathe tube.)
+  solid(5, 71.5, gy(71.5, 6) + 0.75, 6, 3.4, qMul(qAxis(0, 1, 0, -0.5), qAxis(0, 0, 1, 1.35)), 3, rnd(), 1, 0);
+  solid(5, 74.5, gy(74.5, 9.5) - 0.1, 9.5, 1.7, qMul(qAxis(0, 1, 0, 0.4), qAxis(1, 0, 0, 0.22)), 3, rnd(), 1, 0);
+  // cannon: tapered tube barrel (mesh 5, dark mat 1) on a wood carriage
+  // with two disc wheels, east of the bow section, pointing +x.
+  solid(12, 68.5, gy(68.5, 10.5) + 0.4, 10.5, 1.15, QI, 3, 0.5, 1, 0);
+  solid(5, 68.5, gy(68.5, 10.5) + 1.0, 10.5, 1.5, qAxis(0, 0, 1, -PI / 2), 1, 0.5, 1, 0);
+  solid(13, 68.5, gy(68.5, 10.5) + 0.28, 10.5 - 0.72, 0.55, qAxis(1, 0, 0, PI / 2), 3, 0.5, 1, 0);
+  solid(13, 68.5, gy(68.5, 10.5) + 0.28, 10.5 + 0.72, 0.55, qAxis(1, 0, 0, PI / 2), 3, 0.5, 1, 0);
+  // coral/sponge colonisation ON the hull rails (surveyed gunwale points):
+  // east rail rides high, west rail dips — coral on the east, sponges west.
+  for (const cp of [[62.5, -17.9, -7.5], [64.6, -19.9, -0.7], [64.8, -21.1, 6.2], [64.4, -21.5, 13.2], [62.3, -21.3, 20.3]])
+    solid(7 + (rnd() * 2 | 0), cp[0], cp[1] - 0.25, cp[2], rr(0.5, 0.85), qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
+  solid(4, 53.9, -24.6, 5.9, 0.75, qAxis(0, 1, 0, rnd() * TAU), 4, rnd(), 1, 0);
+  solid(4, 54.1, -24.9, 12.9, 0.65, qAxis(0, 1, 0, rnd() * TAU), 4, rnd(), 1, 0);
+  // half-buried deck-plank slabs (wood BOX sunk deep) scattered by the hull
+  for (const pp of [[56, -6], [61, 24], [70, 2], [49, -3], [73, -12]]) {
+    const sc = rr(2.0, 2.6); solid(12, pp[0], gy(pp[0], pp[1]) - sc / 2 + 0.22, pp[1], sc, qAxis(0, 1, 0, rnd() * TAU), 3, rnd(), 1, 0);
+  }
+  // stern kelp dressing: two tube-sponge stands at the stern quarters
+  // (a KELPZ stern zone is added to the zone list above as well)
+  solid(9, 55.5, gy(55.5, -12.5) - 0.1, -12.5, 1.2, qAxis(0, 1, 0, rnd() * TAU), 4, rnd(), 1, 0);
+  solid(9, 60, gy(60, -13.5) - 0.1, -13.5, 1.05, qAxis(0, 1, 0, rnd() * TAU), 4, rnd(), 1, 0);
 
   // --- Skills / The Observatory (POI 48,-36,70): crystal cluster on the centre
   // altar (mesa top -40.5) — the screenshot-2 spot, made unmissable, + cyan glints.
@@ -514,16 +627,20 @@ function makeWorld(D, T, flyPts, POSES) {
   solid(7, TX, TF + 23.05, TZ, 2.2, qAxis(0, 1, 0, 0.7), 5, 0.62, 1, 0);
   solid(7, TX + 0.85, TF + 23.05, TZ - 0.5, 1.1, qAxis(0, 1, 0, 2.4), 5, 0.3, 1, 0);
   solid(8, TX - 0.8, TF + 23.05, TZ + 0.55, 1.0, qAxis(0, 1, 0, 1.5), 5, 0.85, 1, 0);
-  glintAt(TX, TF + 24.3, TZ, 30, 2.4, -1.5, 1.5, 0.6, 0.78, 0.075); // crystal halo (cyan)
-  glintAt(TX, TF + 24.3, TZ, 6, 0.7, -0.5, 0.5, 0.62, 0.74, 0.11);  // bright core
+  // RIXXS BEACON PULSE: halo + core + shell are flag group 1 (blink together,
+  // phase 0); the beam below is group 2 (pulse travels up it). See
+  // rixxsBeaconPulse in shaders.js — period 2.8 s, smooth lighthouse pulse.
+  glintAt(TX, TF + 24.3, TZ, 30, 2.4, -1.5, 1.5, 0.6, 0.78, 0.075, 1); // crystal halo (cyan)
+  glintAt(TX, TF + 24.3, TZ, 6, 0.7, -0.5, 0.5, 0.62, 0.74, 0.11, 1);  // bright core
+  glintAt(TX, TF + 24.3, TZ, 14, 3.4, -2.2, 2.2, 0.6, 0.78, 0.17, 1, 0.1); // soft outer shell: big dim glints on the same pulse, so the blink reads at 30-50 m
   // LIGHT BEAM: two staggered spirals of cyan glints from the crystal up
   // through the whole water column to just under the surface — the
   // findability device from Ariiq's reference (a vertical shaft of light).
   for (let y = TF + 25.2, k = 0; y < -1.6; y += 1.35, k++) {
     const a1 = k * 2.4, a2 = a1 + PI;
-    glint(TX + cos(a1) * 0.55, y, TZ + sin(a1) * 0.55, 0, rnd(), rr(0.62, 0.76), rr(0.05, 0.085), 0);
-    glint(TX + cos(a2) * 0.55, y + 0.65, TZ + sin(a2) * 0.55, 0, rnd(), rr(0.62, 0.76), rr(0.05, 0.085), 0);
-    if (k % 2 === 0) glint(TX, y + 0.3, TZ, 0, rnd(), rr(0.64, 0.74), 0.1, 0); // bright core dots
+    glint(TX + cos(a1) * 0.55, y, TZ + sin(a1) * 0.55, 0, rnd(), rr(0.62, 0.76), rr(0.05, 0.085), 2); // RIXXS BEACON PULSE group 2
+    glint(TX + cos(a2) * 0.55, y + 0.65, TZ + sin(a2) * 0.55, 0, rnd(), rr(0.62, 0.76), rr(0.05, 0.085), 2);
+    if (k % 2 === 0) glint(TX, y + 0.3, TZ, 0, rnd(), rr(0.64, 0.74), 0.1, 2); // bright core dots
   }
   // ruined plaza dressing — all S/E/W of the tower, clear of the NW approach
   // lane from POSE 4 (10,-62). Broken columns stand on their own gy().

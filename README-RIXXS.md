@@ -231,6 +231,51 @@ A before/after census harness ran `makeWorld` from both trees against an **ident
 - **No geometry moved**: the packed solids arrays are hash-identical for **all 15 meshes** before/after (architecture BOX 69 / COLUMN 34 / BEAM 16 included), and the prop-store counts are identical.
 - `node --check` passes for `world.js` and both script blocks extracted from the built file; built-file greps: `rxcoords` present inside `#rxhud`, `.g #rxcoords` and the standalone pill element **absent**, HUD string `Discovered 0 / 15` intact, pause-fix flag ×4, TEMP-COORDS marks ×4. HTTP 200. **Built `index.html`: 135,134 bytes, git blob SHA `c1e82d4da21aa981f6604bb0ad8b092dc8afee68`** (not pushed — awaiting Ariiq's approval).
 
+## Changelog — blinking beacon pulse at the Signal Tower (2026-12-03)
+
+Ariiq confirmed from a screenshot (camera at (20.0,-12.5,-81.5)) that the rebuilt Signal Tower renders and TEMP-COORDS works, then asked: *"tambahin cahaya berkedip, di bagian yang ada terumbu karang itu"* — a blinking light at the coral-mat crystal in the beacon chamber. A signal beacon should blink like a lighthouse.
+
+### Mechanism — flag channel in the existing glint buffer (no new draw)
+
+Each glint instance is 8 floats (two vec4s: `a = xyz + hue`, `b = size, twinkle phase, twinkle speed, w`). `b.w` was written as 0 for every glint and never read by the shader — a free flag channel. `glintAt()` in `world.js` gained an optional `flag` parameter (default 0); the beacon glints now carry:
+
+- **flag 1 — halo group**: the 30 halo glints + 6 core glints around the crystal at (35,-20.5,-94), plus a **new soft outer shell of 14 larger glints** (radius 3.4 m, sizes 0.10–0.17) so the blink reads at 30–50 m, not just close up. 50 glints total.
+- **flag 2 — beam group**: the beam's two spiral glints + core dots from y -19.6 to y -1.4 (~35 glints).
+- **flag 0 — everything else**: unchanged random twinkle.
+
+In `shaders.js` (`vsGl`), flagged glints swap the random twinkle for `rixxsBeaconPulse(t, y, grp)`: a smooth lighthouse pulse with **period 2.8 s** (fade up over the first 25 % of the cycle, hold to 45 %, fade down to 70 %, dark rest — no harsh on/off). Group 1 pulses in perfect synchrony (phase independent of height). Group 2 subtracts `(y + 19.6) / 9` from the phase — a **9 m wavelength**, so pulses of light visibly **rise up the beam** at ~3.2 m/s. Flagged glints also breathe in size with the pulse (`sz × (0.7 + 0.6·pulse)`), and brightness swings from 0.06 to 1.3. Colours stay cyan. Time comes from the existing `g.cam.w` uniform — no new uniform, buffer, or draw call; ~85 flagged instances ride the existing glint system.
+
+### Verification
+
+A Node harness ported `rixxsBeaconPulse` exactly and confirmed over a full period: halo synchrony (pulse identical at all heights for group 1), beam phase lag of 1.4 s per 4.5 m of height, 9 m wavelength, and the fade/hold/fade/rest shape. Instance census: 50 group-1 + 35 group-2 = 85 beacon glints.
+
+## Changelog — Bedah #2: Sunken Ship redesign (2026-12-03)
+
+Ariiq's screenshot from above the wreck (camera (40,-1.2,31.4)) showed the ship zone reading **empty** around the hull, and he asked for a redesign plus a **real themed object per Project artifact** ("misal artefak satu objeknya tumpukan koin emas"). The generic crystal clusters on pedestals (from the POI-artifacts pass) are **replaced**; POI anchors and radii unchanged.
+
+### Ship survey (harness, quaternion-replicated)
+
+The hull (`solid 11` at (59.5,-23,6), sc 1) runs bow → +z (stem (58.4,-21.4,23.2), bowsprit tip z 31.4), stern → −z (58.1,-17.2,-10.5); the east rail sits high (y −17.5…−21), the west rail dipped. In ship-local terms the three artifacts sit at: A1 (−5.8,−0.1,+7.9) = seabed west of the dipped rail; A2 (2.7,3.3,−0.6) = **on the midship deck**; A3 (10,−2,−6.2) = seabed east of the bow. Each object's base uses the same literal anchor Y as the old playtested pedestal, so heights are proven.
+
+### The three artifact objects
+
+- **A1 — Gold Coin Pile (52,-25,0).** A flattened boulder mound (top ≈ −24.4) heaped with **46 coin discs**: the COLUMN mesh in cut-stone material 6 — the only material whose shader path treats the scale parameter as a true local-Y scale, so coins squash to ~0.3 m Ø × 0.07 m thick — laid in five rings following the dome, tilted at varied angles, plus 10 spill coins descending the west slope. **52 gold glints** over the heap and along the spill sell the gold.
+- **A2 — Treasure Chest (59,-20,9), on the deck.** Stone plinth slab; wood BOX body (mat 3); lid = the same cube rotated ~35° open on its back (+x) hinge line (hinge-corner contact verified mathematically — the lid's lower corner lands within 0.03 m of the body's back-top edge); two cut-stone BEAM strap bands + a front clasp slab; **30 gold glints** pouring from the mouth, cascading down the front and pooling on the deck; 12 coins piled in front.
+- **A3 — The Great Anchor (66,-24,16), by the bow.** Built from BEAMs in cut-stone material 6 (the only stretchable kit — read it as a stone anchor, which ancient anchors genuinely were): 4.4 m vertical shank half-buried by its base, crossbar stock near the top, two angled fluke arms, rubble slabs at the base, a 10-glint ring at the shank top, and a 10-glint sagging chain running from the ring up to the bow stem.
+
+### Zone dressing (de-emptying the surroundings, all within ~30 m of the hull)
+
+7 barrels (barrel-profile lathe, wood — 4 upright / 3 tipped, clustered at the west breach + a trail east), 5 wood crates (one broken open with a leaning lid, 6 coins and 12 gold glints spilling), a fallen mast (long tapered lathe tube lying diagonally on the seabed east of the bow — the ship mesh already carries two standing masts, and a thin spar can't be instanced in this kit, so the fallen spar is a lathe tube, not a BEAM), a snapped mast stub on the seabed, a cannon (dark lathe barrel on a wood carriage with two disc wheels) on the east side, 5 corals + 2 sponges colonising surveyed rail points, 5 half-buried wreck planks, 2 tube-sponge stands at the stern, a stern kelp clump (new KELPZ zone), and a gold+cyan glint dusting along the cargo trail.
+
+### Census + clearance (before/after harness, identical synthetic seabed)
+
+- Solids store: **3,182 → 3,271 (+89 net)** — COLUMN +66 (64 coins + 2 cannon wheels), BOX +19, BEAM +6, boulders −2 (3 pedestals removed, 1 mound added).
+- Props store: lathe-4 +9 (barrels/sponges), lathe-5 +3 (mast, stub, cannon), coral-7 +3, tubes-9 +1 (net of removed crystals).
+- Glints: **+118 net** (artifact gold, chain, dusting, stern-kelp glints).
+- FLY-path clearance re-checked for every instance in the ship box (x 44–78, z −16…26): worst clearance 4.3 m, and that instance is a pre-existing scatter coral — all new dressing clears the tour path by ≥ 5 m.
+
+Built `index.html`: **138,397 bytes, git blob SHA `a920d30b9fcc5f2b1f0ab889c13144d2cedeb949`** (not pushed — awaiting Ariiq's approval). `node --check` passes for `world.js`, `shaders.js`, and both script blocks extracted from the built file; built-file greps: `rixxsBeaconPulse` ×2, HUD string `Discovered 0 / 15` intact, pause-fix flag ×4. HTTP 200. As always: no WebGPU screenshot is possible in the VM — visual confirmation is Ariiq's playtest.
+
 ## Controls
 
 Unchanged from Abyssal Garden: **WASD** swim, **mouse** look, **Q / E** down / up, **Shift** faster, **1–6** viewpoints, **Esc** menu, **M** mute, **H** stats. Touch: hold to swim, slide to steer, second finger faster — plus a tap **Inspect** button on the discovery prompt. **E** (or tap) at a discovery prompt opens its panel.

@@ -456,6 +456,17 @@ fn pal(h: f32) -> vec3f {
   return o;
 }
 struct GO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) col: vec3f };
+// RIXXS BEACON PULSE: b.w is a spare glint channel (world.js passes 0 for every
+// ordinary glint). 1 = Signal Tower crystal halo/core — all pulse together,
+// phase 0. 2 = light-beam glints — phase shifted by world Y so pulses of light
+// travel UP the beam (9 m wavelength, ~3.2 m/s). Period 2.8 s: fade up over
+// the first 25%, hold to 45%, fade down by 70%, dark for the rest.
+fn rixxsBeaconPulse(t: f32, y: f32, grp: f32) -> f32 {
+  var ph = t / 2.8;
+  if (grp > 1.5) { ph -= (y + 19.6) / 9.; }
+  let f = fract(ph);
+  return ss(0., .25, f) * (1. - ss(.45, .7, f));
+}
 @vertex fn vsGl(@builtin(vertex_index) vi: u32, @location(0) a: vec4f, @location(1) b: vec4f) -> GO {
   var o: GO; let q = vec2f(f32(vi & 1u), f32(vi >> 1u)) * 2. - 1.; let t = g.cam.w;
   var p = a.xyz; let sw = sway(a.xz, a.w, t); p.x += sw.x; p.z += sw.y;
@@ -463,13 +474,18 @@ struct GO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) @
   let d = length(p - g.cam.xyz);
   if (d > 120. || dot(p - g.cam.xyz, g.fwd.xyz) < -1.) { o.cp = vec4f(0., 0., 2., 1.); return o; }
   let tw = pow(.5 + .5 * sin(t * (.35 + .9 * hs(b.x)) + b.x * 100.), 4.);
-  let sz = min(max(b.z, d * .0026), d * .0045);
+  // RIXXS BEACON PULSE: flagged glints swap the per-glint random twinkle for
+  // the synchronised lighthouse pulse, and their size breathes with it so the
+  // blink reads at 30-50 m. Unflagged glints (b.w == 0) are untouched.
+  var twk = tw; var szB = b.z;
+  if (b.w > .5) { let pu = rixxsBeaconPulse(t, a.y, b.w); twk = mix(.06, 1.3, pu); szB = b.z * (.7 + .6 * pu); }
+  let sz = min(max(szB, d * .0026), d * .0045);
   let w = p + (g.right.xyz * q.x + g.up.xyz * q.y) * sz;
   o.cp = g.vp * vec4f(w, 1.); o.uv = q;
   let z = zone(p);
   let lit = .3 + 1.8 * shadow1(p) * sunE(p.y, z).g;
-  let e = b.z / sz;
-  o.col = pal(b.y) * (.12 + tw * 1.7) * lit * e * e * exp(-SIG.g * d) * ss(.4, 1.5, d) * 17.;
+  let e = szB / sz;
+  o.col = pal(b.y) * (.12 + twk * 1.7) * lit * e * e * exp(-SIG.g * d) * ss(.4, 1.5, d) * 17.;
   return o;
 }
 @fragment fn fsGl(i: GO) -> @location(0) vec4f {
