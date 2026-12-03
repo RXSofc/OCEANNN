@@ -279,7 +279,9 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   var o: VO;
   var sc = i.a.w;
   if (i.c.x < 1.5 && i.c.z > 1.5 && g.res.x > 0.) { sc *= 1. - ss(i.c.z * .7, i.c.z, distance(i.a.xyz, g.cam.xyz) / g.mis.z); }
-  var w = i.a.xyz + qrot(i.b, i.p * sc);
+  var lp = i.p * sc;
+  if (i.c.x > 5.5 && i.c.x < 6.5) { lp.y *= i.c.z; } // RIXXS: mat 6 (cut stone, architecture meshes 12-14): c.z is a true local-Y scale, so boxes/beams/columns stretch vertically — other materials keep c.z as texture scale / LOD range
+  var w = i.a.xyz + qrot(i.b, lp);
   w.y += sin(g.cam.w * .3 + i.c.y * 40.) * i.c.w;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = qrot(i.b, i.n.xyz); o.op = i.p * i.a.w + i.c.y * 37.; o.on = i.n.xyz;
   o.m = i.c; o.q = i.b; o.ao = i.n.w;
@@ -300,7 +302,7 @@ fn tri(p: vec3f, n: vec3f, s: f32) -> TP {
   let mat = i32(i.m.x + .5); let sd = i.m.y; let fl_ = select(-1., 1., ff);
   let on = normalize(i.on) * fl_; let n0 = normalize(i.n) * fl_;
   let dist = length(i.wp - g.cam.xyz);
-  let ts = select(1., i.m.z, mat >= 2);
+  let ts = select(1., i.m.z, mat >= 2 && mat != 6); // RIXXS: for mat 6, m.z is the vertex Y scale, not a texture scale
   let A = tri(i.op, on, .1 * ts); let B = tri(i.op, on, .43 * ts); let C = tri(i.op, on, 1.9 * ts); let F = tri(i.op, on, 6.7 * ts); let fk = ss(10., 1.5, dist) * f32(mat <= 1);
   let Wd = textureSample(tD, sR, vec2f(i.op.x * .06, (i.op.y + i.op.z) * .7));
   let big = textureSample(tD, sR, i.op.xz * .013 + i.op.y * .021).a;
@@ -339,6 +341,15 @@ fn tri(p: vec3f, n: vec3f, s: f32) -> TP {
     alb = mix(vec3f(.42, .47, .48), vec3f(.10, .13, .15), ss(.40, .62, sk.a * .6 + sk2.b * .5)) * (.75 + .3 * B.h);
     alb = mix(alb, vec3f(.60, .64, .62), ss(.62, .75, sk2.a) * .5);
     gloss = .9; bump = .3;
+  } else if (mat == 6) {
+    // RIXXS: cut stone (architecture) — the fluke's pale palette, but smoother and more
+    // uniform than natural rock, with faint ashlar course lines in object space so big
+    // blocks read as masonry rather than boulders
+    alb = mix(vec3f(.45, .49, .50), vec3f(.14, .17, .19), ss(.42, .64, sk.a * .6 + sk2.b * .5)) * (.78 + .28 * B.h);
+    alb = mix(alb, vec3f(.63, .66, .64), ss(.62, .75, sk2.a) * .45);
+    let course = ss(.10, .02, abs(fract(i.op.y * .9 + sd * 3.7) - .5));
+    alb *= 1. - course * .10;
+    gloss = .55; bump = .45;
   } else if (mat == 3) {
     alb = mix(vec3f(.13, .085, .05), vec3f(.36, .25, .14), Wd.b) * (.6 + .5 * B.h);
     let pk = fract(atan2(i.op.z, 2. - i.op.y) * 7.);

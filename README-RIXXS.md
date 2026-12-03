@@ -211,6 +211,26 @@ A small glass pill at the **bottom-right** shows the live camera position (`X 12
 
 **Shared coordinates from now on**: plaza centre **(35, -94)**, floor **y -44.8**, tower top **y -18.3**, crystal centre **(35, -20.5, -94)**, Contact POI anchor **(35, -41, -94)**.
 
+## Changelog — coords readout moved into the HUD pill + SW approach lane to the Signal Tower (2026-12-03)
+
+Playtest of the live build (byte-identical to local, SHA-verified): Ariiq's screenshot at the tower approach showed the HUD pill and markers but **no coordinate pill anywhere** — and he was approaching the Signal Tower from the Sunken Temple side, through dense kelp. Two fixes:
+
+### Fix 1 — TEMP-COORDS relocated into `#rxhud`
+
+The standalone bottom-right `#rxcoords` pill existed in the served file but never appeared in play (at most a sliver at the extreme screen edge). Rather than debug corner positioning remotely, the readout now lives **inside the existing HUD pill**, which is visible in every screenshot Ariiq has ever sent: a `<span id=rxcoords>` sits inside `#rxhud` right after the Nearest-hint span, separated by a `·` (`::before`), styled monospace at 92% size / 85% opacity. The TEMP-COORDS JS is unchanged (`$rx('rxcoords')` + the loop update line, still before the panel early-return, still `X 12.3 · Y -34.5 · Z -98.0`); the standalone pill element and its CSS block (including the `.g #rxcoords` gate and the `@supports` fallback entry) are **removed**. Visibility now follows `#rxhud`'s own `.g` gating exactly, and static inspection confirms no CSS rule can hide a span inside `#rxhud` (the only span rule in the sheet is menu-scoped `#q span`). All TEMP-COORDS code remains marked `TEMP-COORDS` and removable as before — this supersedes the "bottom-right pill" description in the previous section.
+
+### Fix 2 — SW approach lane: Sunken Temple → Signal Tower plaza
+
+The cleared lane from the previous build served only the NE / viewpoint-4 approach. Added four NOKELP circles opening a continuous ~14 m-wide corridor from the temple to the plaza: **[-5,-56,7], [0,-62,7.5], [10,-72,7.5], [20,-82,7]** — chaining temple POI (-10.5,-50.5) → plaza circle [35,-94,17] / lane circle [24,-79,7] with overlap at every hop. Plus a swim-height cyan `trailH` light-line along the same route: (-10.5,-50.5) → (-5,-56) → (0,-62) → (10,-72) → (20,-82) → (27,-85), where it joins the existing viewpoint-4 trail at the plaza edge. No kelp cleared anywhere else; framing kelp stays.
+
+### Verification (geometric only — no WebGPU screenshot is possible in the VM)
+
+A before/after census harness ran `makeWorld` from both trees against an **identical synthetic flat-seabed** density field (real `buildTerrain`, real POSES/FLY points), so every diff is attributable to these two edits alone:
+
+- **Kelp stems inside the lane circles: 1,124 → 214**; inside the circles shrunk by 3 m (the corridor core): **417 → 0** — the swim corridor is completely clear; the 214 remaining are all in the outer 3 m fringe (fronds leaning in from columns based outside the circles, i.e. the framing kelp that stays by design).
+- **No geometry moved**: the packed solids arrays are hash-identical for **all 15 meshes** before/after (architecture BOX 69 / COLUMN 34 / BEAM 16 included), and the prop-store counts are identical.
+- `node --check` passes for `world.js` and both script blocks extracted from the built file; built-file greps: `rxcoords` present inside `#rxhud`, `.g #rxcoords` and the standalone pill element **absent**, HUD string `Discovered 0 / 15` intact, pause-fix flag ×4, TEMP-COORDS marks ×4. HTTP 200. **Built `index.html`: 135,134 bytes, git blob SHA `c1e82d4da21aa981f6604bb0ad8b092dc8afee68`** (not pushed — awaiting Ariiq's approval).
+
 ## Controls
 
 Unchanged from Abyssal Garden: **WASD** swim, **mouse** look, **Q / E** down / up, **Shift** faster, **1–6** viewpoints, **Esc** menu, **M** mute, **H** stats. Touch: hold to swim, slide to steer, second finger faster — plus a tap **Inspect** button on the discovery prompt. **E** (or tap) at a discovery prompt opens its panel.

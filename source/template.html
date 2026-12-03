@@ -172,6 +172,15 @@ button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
 .g #rxhud { display: flex; }
 #rxbrand { font-weight: 900; letter-spacing: .3em; color: #7ff3ff; }
 #rxhint { opacity: .75; font-size: .92em; }
+/* TEMP-COORDS: temporary live camera-coordinate readout. It used to be a
+   standalone pill at the bottom-right corner, but that pill never showed up
+   in Ariiq's live screenshots — so the readout now lives INSIDE the #rxhud
+   pill (visible in every screenshot), as a plain span after the Nearest hint.
+   Visibility therefore follows #rxhud's own .g gating exactly. TO REMOVE:
+   delete this CSS rule, the #rxcoords span inside #rxhud below, and the
+   TEMP-COORDS lines in loop(). */
+#rxcoords { font-family: ui-monospace, Consolas, monospace; font-size: .92em; opacity: .85; white-space: nowrap; }
+#rxcoords::before { content: '·'; margin-right: .8em; opacity: .6; }
 #rxmarkers { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; display: none; }
 .g #rxmarkers { display: block; }
 .rxm {
@@ -282,7 +291,8 @@ button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
 <script>
 /*SCRIPT*/
 </script>
-<div id=rxhud><span id=rxbrand>RIXXS</span><span id=rxcount>✦ Discovered 0 / 14</span><span id=rxhint></span></div>
+<!-- TEMP-COORDS: the #rxcoords span inside #rxhud is the temporary coordinate readout — remove it with its CSS/JS (search TEMP-COORDS) -->
+<div id=rxhud><span id=rxbrand>RIXXS</span><span id=rxcount>✦ Discovered 0 / 15</span><span id=rxhint></span><span id=rxcoords>X — · Y — · Z —</span></div>
 <div id=rxmarkers></div>
 <div id=rxprompt><b id=rxpt></b><span id=rxps></span><button id=rxbtn type=button>Inspect</button></div>
 <div id=rxpanel hidden><div id=rxcard><div id=rxbody></div><button id=rxclose type=button>Close — back to the ocean</button></div></div>
@@ -376,6 +386,13 @@ const PORTFOLIO = {
         "[Observation to fill in: your own note about colour, variety, or the things you collect.]"
       ]
     },
+    "temple": {
+      title: "Sunken Temple — Field Notes",
+      text: [
+        "[Field notes — replace this placeholder. South of the Ancient Ruins, a staircase climbs to a drowned dais between broken columns. A guardian lies toppled in front of its own pedestal, and the gold light has not left the steps.]",
+        "[Observation to fill in: what you build that you hope will outlast you — or what you found down here.]"
+      ]
+    },
     "grotto-heart": {
       title: "Heart of the Grotto",
       text: [
@@ -394,18 +411,20 @@ const POIS = [
   { id: 'project-03',  label: 'Sunken Ship',    sub: 'Project Artifact III',   pos: [66, -24, 16],   r: 13, sec: 'project', i: 2 },
   { id: 'skills',      label: 'The Observatory', sub: 'Skills & Technologies', pos: [48, -36, 70],   r: 15, sec: 'skills' },
   { id: 'interests',   label: 'Purple Grotto',  sub: 'Interests & Personality', pos: [6, -31, 84],   r: 14, sec: 'interests' },
-  { id: 'contact',     label: 'Signal Tower',   sub: 'Contact',                pos: [10, -38, -98],  r: 15, sec: 'contact' },
+  { id: 'contact',     label: 'Signal Tower',   sub: 'Contact',                pos: [35, -41, -94],  r: 15, sec: 'contact' },
   { id: 'secret',      label: 'Hidden Arch',    sub: '???',                    pos: [-40, -41, 44],  r: 13, sec: 'secret' },
   { id: 'sponge',      label: 'Sponge Garden',  sub: 'Field Notes',            pos: [-60, -31, 8],   r: 16, sec: 'lore' },
   { id: 'ribcage',     label: 'Whale Ribcage',  sub: 'Field Notes',            pos: [67, -37, -58],  r: 14, sec: 'lore' },
   { id: 'treasure',    label: 'Sunken Treasure', sub: '???',                   pos: [88, -31, -28],  r: 13, sec: 'lore' },
   { id: 'grotto-heart', label: 'Heart of the Grotto', sub: '???',              pos: [6, -34, 104],   r: 11, sec: 'lore' },
   { id: 'jellyfish',   label: 'Jellyfish Drift', sub: 'Field Notes',           pos: [95, -25, 105],  r: 16, sec: 'lore' },
-  { id: 'rainbow',     label: 'Rainbow Reef',   sub: 'Field Notes',            pos: [-88, -30, 28],  r: 15, sec: 'lore' }
+  { id: 'rainbow',     label: 'Rainbow Reef',   sub: 'Field Notes',            pos: [-88, -30, 28],  r: 15, sec: 'lore' },
+  { id: 'temple',      label: 'Sunken Temple',  sub: 'Field Notes',            pos: [-10.5, -40, -50.5], r: 15, sec: 'lore' }
 ];
 const TANH = 0.6; // matches TANH in src/main.js (vertical half-fov tangent)
 const $rx = (id) => document.getElementById(id);
 const hudCount = $rx('rxcount'), hudHint = $rx('rxhint'), promptEl = $rx('rxprompt'), promptTitle = $rx('rxpt'), promptSub = $rx('rxps');
+const coordEl = $rx('rxcoords'); // TEMP-COORDS
 const panel = $rx('rxpanel'), panelBody = $rx('rxbody'), markersEl = $rx('rxmarkers');
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const found = new Set();
@@ -481,6 +500,9 @@ const ARROWS = ['⬆', '⬈', '➡', '⬊', '⬇', '⬋', '⬅', '⬉'];
 function loop() {
   requestAnimationFrame(loop);
   const C = window.__rixxsCam;
+  // TEMP-COORDS: live camera position for screenshot reports (temporary;
+  // updated before the panel early-return so it stays live with a panel open)
+  if (C) coordEl.textContent = 'X ' + C.x.toFixed(1) + ' · Y ' + C.y.toFixed(1) + ' · Z ' + C.z.toFixed(1);
   if (!C || openPoi) { if (openPoi) promptEl.classList.remove('show'); return; }
   const cp = Math.cos(C.pitch), sp = Math.sin(C.pitch), sy = Math.sin(C.yaw), cyw = Math.cos(C.yaw);
   const fx = cp * sy, fy = sp, fz = -cp * cyw, rxv = cyw, rzv = sy;

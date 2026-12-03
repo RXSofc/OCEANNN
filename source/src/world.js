@@ -22,15 +22,11 @@ const MESAS = [
   [56.7, 72.3, 56.7, 72.3, 1.5, -34.5, 0.7, 0.8], [51.7, 78.2, 51.7, 78.2, 1.3, -36.5, 0.7, 0.8], [43.9, 78, 43.9, 78, 1.6, -35, 0.7, 0.8],
   [39.2, 71.9, 39.2, 71.9, 1.4, -39.5, 0.7, 0.8], [41, 64.3, 41, 64.3, 1.5, -34.8, 0.7, 0.8], [48, 61, 48, 61, 1.3, -37.5, 0.7, 0.8],
   [55, 64.3, 55, 64.3, 1.45, -35.8, 0.7, 0.8], [48, 70, 48, 70, 2.4, -40.5, 0.5, 0.5],
-  // RIXXS: Sunken Temple colonnade (ref: colonnade) — 5 point-mesa columns lining the
-  // approach path south of the Ancient Ruins (x -16.5), heights ~9-12 m, the middle one snapped.
-  [-16.5, -19, -16.5, -19, 1.3, -32.5, 0.7, 0.8], [-16.5, -24, -16.5, -24, 1.35, -33, 0.7, 0.8], [-16.5, -29, -16.5, -29, 1.3, -39.5, 0.7, 0.8],
-  [-16.5, -34, -16.5, -34, 1.4, -32, 0.7, 0.8], [-16.5, -39, -16.5, -39, 1.3, -33.5, 0.7, 0.8],
-  // RIXXS: two standing broken columns flanking the temple platform (south end of the stairs)
-  [-14, -50.5, -14, -50.5, 1.2, -34.5, 0.7, 0.8], [-7, -50.5, -7, -50.5, 1.2, -37.5, 0.7, 0.8],
-  // RIXXS: Poseidon Gate pillars on the grotto approach path at (0, 50) — inner faces at
-  // x +-4.2 (opening ~8.4 m wide); the lintel slab + gold crest are solids in the set pieces.
-  [5.8, 50, 5.8, 50, 1.6, -34.5, 0.8, 0.9], [-5.8, 50, -5.8, 50, 1.6, -34.5, 0.8, 0.9],
+  // RIXXS: the Sunken Temple colonnade, the two temple-platform columns and the
+  // Poseidon Gate pillars USED to be point mesas here — but mesas are density-field
+  // terrain in the natural-rock material, so they read as rock stacks, not built
+  // columns (playtest 2026-12-03: "yang benar-benar ada cuman wreckship doang").
+  // They are now real COLUMN instances (mesh 13, cut stone) in the set pieces below.
   // RIXXS: vent field chimneys — 4 dark point mesas in the deep south past the Signal Tower
   [20, -125, 20, -125, 2.6, -31, 1, 1], [35, -117, 35, -117, 2.2, -34, 1, 1], [28, -136, 28, -136, 3, -29.5, 1, 1], [12, -116, 12, -116, 1.9, -36, 1, 1],
 ];
@@ -187,7 +183,7 @@ function makeWorld(D, T, flyPts, POSES) {
   };
   const KELPZ = [[-32, -5, 13, 0.85], [0, -86, 46, 1], [72, -26, 27, 0.9], [-60, -4, 11, 0.8], [0, -36, 12, 0.55], [-17, -8, 6, 0.8], [15, -8, 6, 0.8], [-4, 120, 20, 0.4], [-45, -63, 15, 0.9], [62, -26, 12, 0.9], [-100, 70, 30, 0.8], [100, 60, 30, 0.8], [-95, -90, 32, 0.8], [105, -85, 30, 0.7],
     [115, -15, 16, 0.9]]; // RIXXS expansion: a dense kelp grove on the empty far-east flats (a manta circles it)
-  const NOKELP = [[-5, -106.5, 8], [4.6, -109.4, 10], [14.2, -112.3, 12], [-26, -100, 6], [-20.5, -101.7, 4.5], [-14.8, -104.5, 6], [-7.5, -107.8, 7], [4, 112, 11], [2, 4, 15], [42, 22, 12], [6, 78, 19], [-58, -16, 8], [9, -66, 9], [8, -76, 8]];
+  const NOKELP = [[-5, -106.5, 8], [4.6, -109.4, 10], [14.2, -112.3, 12], [-26, -100, 6], [-20.5, -101.7, 4.5], [-14.8, -104.5, 6], [-7.5, -107.8, 7], [4, 112, 11], [2, 4, 15], [42, 22, 12], [6, 78, 19], [-58, -16, 8], [9, -66, 9], [8, -76, 8], [35, -94, 17], [24, -79, 7], [17, -71, 6.5], [-5, -56, 7], [0, -62, 7.5], [10, -72, 7.5], [20, -82, 7]]; // RIXXS: [35,-94,17] + next two carve out the Signal Tower plaza + its NE approach lane from POSE 4 (tower build below); last four open the SW approach lane from the Sunken Temple (-10.5,-50.5) to the plaza, so the tower is reachable kelp-free from the temple/ruins side too (playtest fix 2026-12-03)
   const kelpDens = (x, z) => {
     for (const p of NOKELP) if (hypot(x - p[0], z - p[1]) < p[2]) return 0;
     let d = sstep(0.52, 0.64, fbm(x * 0.022, 4, z * 0.022, 3)) * 0.5;
@@ -324,7 +320,7 @@ function makeWorld(D, T, flyPts, POSES) {
   }
   rseed(9);
   for (let i = 0; i < 2600; i++) {
-    const k = pickV(); if (T.wn[k + 1] < 0.7 || hypot(T.wp[k], T.wp[k + 2]) > 170 || nearFly(T.wp[k], T.wp[k + 1], T.wp[k + 2], 6)) continue;
+    const k = pickV(); if (T.wn[k + 1] < 0.7 || hypot(T.wp[k], T.wp[k + 2]) > 170 || nearFly(T.wp[k], T.wp[k + 1], T.wp[k + 2], 6) || hypot(T.wp[k] - 35, T.wp[k + 2] + 94) < 13) continue; // RIXXS: keep scattered rocks off the Signal Tower plaza
     const sc = rr(0.25, 1.3) * (rnd() < 0.1 ? 2 : 1);
     solid(rnd() * 4 | 0, T.wp[k], T.wp[k + 1] + sc * 0.2, T.wp[k + 2], sc, qRand(), 1, rnd(), 1, 0);
   }
@@ -332,7 +328,7 @@ function makeWorld(D, T, flyPts, POSES) {
   rseed(10);
   for (let i = 0; i < 60000; i++) {
     const k = pickV(), x = T.wp[k], y = T.wp[k + 1], z = T.wp[k + 2], ny = T.wn[k + 1];
-    if (hypot(x, z) > 172 || y > -3 || (ny > 0.8 && rnd() < 0.6) || nearFly(x, y, z, 3.5)) continue;
+    if (hypot(x, z) > 172 || y > -3 || (ny > 0.8 && rnd() < 0.6) || hypot(x - 35, z + 94) < 12.5 || nearFly(x, y, z, 3.5)) continue; // RIXXS: hypot term keeps floor chunks off the Signal Tower plaza
     const sc = (0.35 + 2.1 * pow(rnd(), 2.6)) * (ny > 0.8 ? 0.5 : 1), q = qRand();
     chunks[(sc > 1.15 ? 3 : 0) + (rnd() * 3 | 0)][cellOf(x, z)].push(x - T.wn[k] * sc * 0.3, y - ny * sc * 0.3, z - T.wn[k + 2] * sc * 0.3, sc, q[0], q[1], q[2], q[3], 1, rnd(), sc > 1.15 ? 0 : 96, 0);
   }
@@ -397,10 +393,34 @@ function makeWorld(D, T, flyPts, POSES) {
   rseed(16);
   const glintAt = (x, y, z, n, r, h0, h1, hue0, hue1, sMax) => { for (let i = 0; i < n; i++) glint(x + rr(-r, r), y + rr(h0, h1), z + rr(-r, r), 0, rnd(), hue0 + rnd() * (hue1 - hue0), rr(0.015, sMax), 0); };
 
+  // ==========================================================================
+  // RIXXS: ARCHITECTURE helpers — real built geometry, added after the
+  // 2026-12-03 playtest verdict that everything except the shipwreck read as
+  // natural rock (mesas are terrain; chunk "stairs" were boulders — the old ts
+  // parameter never flattened anything: in the shader ts is a texture scale /
+  // LOD range, NOT a geometric scale). Meshes: 12 BOX (w x h x w), 14 BEAM
+  // (len x h x len/4), 13 COLUMN (unit height, base at the instance origin,
+  // diameter ~0.92*sc) — all in mat 6 (cut stone), for which the W_SOLID vertex
+  // shader treats the instance ts as a true local-Y scale. Boxes/beams are
+  // centred on their instance position; a column's instance y is its BASE.
+  // ==========================================================================
+  const QI = qAxis(0, 1, 0, 0);
+  const slab = (x, y, z, w, h, q = QI, seed = 0.5) => solid(12, x, y, z, w, q, 6, seed, h / w, 0);
+  const beam = (x, y, z, len, h, q = QI, seed = 0.5) => solid(14, x, y, z, len, q, 6, seed, h / len, 0);
+  const pillar = (x, yBase, z, diam, h, q = QI, seed = 0.5) => { const sc = diam / 0.92; solid(13, x, yBase, z, sc, q, 6, seed, h / sc, 0); };
+
   // --- About / Ancient Ruins (POI -9,-33,-10): a carved stone tablet + gold glints.
   // Pale smooth stone (mat 2, the fluke's material) on a slab near the ruins columns.
   solid(1, -9, gy(-9, -12) + 0.55, -12, 1.45, qMul(qAxis(0, 1, 0, 0.55), qAxis(0, 0, 1, 0.07)), 2, 0.42, 0.55, 0);
   glintAt(-9, gy(-9, -12) + 0.4, -12, 10, 1.0, 1.0, 2.2, 0, 0.28, 0.045);
+  // RIXXS: two broken COLUMNs on plinths + a fallen BEAM lintel fragment by the
+  // tablet — real architecture at the ruins. Both columns stand west/south of
+  // the fluke, 8.7 m / 13.1 m from the spawn->fluke sightline segment (checked
+  // in the audit harness), so the corridor rule (nothing > 3 m tall inside the
+  // corridor) is untouched; the fluke itself is not modified.
+  { const fb = gy(-13.5, -14); slab(-13.5, fb + 0.25, -14, 2.0, 0.5, QI, 0.4); pillar(-13.5, fb + 0.5, -14, 1.1, 4.6, QI, 0.42); }
+  { const fb = gy(-12.5, -8.5); slab(-12.5, fb + 0.25, -8.5, 1.9, 0.5, QI, 0.47); pillar(-12.5, fb + 0.5, -8.5, 1.05, 2.6, QI, 0.5); }
+  beam(-7.5, gy(-7.5, -13.5) + 0.45, -13.5, 4.6, 0.9, qMul(qAxis(0, 1, 0, 0.85), qAxis(1, 0, 0, 0.07)), 0.44);
   // RIXXS: processional pathway to the fluke — two rows of short broken pillars on the
   // spawn-side approach (rows ~7 m apart, tops 1-3 m, swim-over height), one fallen.
   // The fluke itself is untouched; these only frame the walk/swim up to it.
@@ -431,6 +451,15 @@ function makeWorld(D, T, flyPts, POSES) {
   solid(7, 46.8, -40.35, 68.9, 1.7, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
   solid(9, 49.3, -40.35, 71.2, 1.7, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
   glintAt(48, -39.2, 70, 12, 1.6, 0.4, 2.0, 0.62, 0.78, 0.05);
+  // RIXXS: a ring of 6 real COLUMNs (7-9 m) on plinths around the altar — the
+  // mesa ring stays as the hill it stands on, but the columns are what makes
+  // the Observatory read as a built structure. One capital (k=3) is lost.
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * TAU + 0.26, cx = 48 + cos(a) * 7, cz = 70 + sin(a) * 7, fb = gy(cx, cz), h = [8.5, 7.5, 9, 7, 8, 7.8][k];
+    slab(cx, fb + 0.25, cz, 1.9, 0.5, QI, rnd());
+    pillar(cx, fb + 0.5, cz, 1.05, h, QI, rnd());
+    if (k !== 3) slab(cx, fb + 0.5 + h + 0.24, cz, 1.8, 0.48, QI, rnd());
+  }
 
   // --- Interests / Purple Grotto (POI 6,-31,84): bright coral cluster + magenta glints.
   solid(8, 6, gy(6, 84) + 0.15, 84, 2.2, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
@@ -438,11 +467,75 @@ function makeWorld(D, T, flyPts, POSES) {
   solid(5, 7.6, gy(7.6, 85.5) + 0.05, 85.5, 1.25, qFromY(0, 1, 0), 4, rnd(), 1, 0);
   glintAt(6, gy(6, 84) + 0.2, 84, 10, 1.6, 0.3, 1.7, 0.84, 0.98, 0.045);
 
-  // --- Contact / Signal Tower base (POI 10,-38,-98): a pale beacon stone + a
-  // rising column of cyan glints, like a signal repeating up the spire.
-  solid(1, 10, gy(10, -98) + 0.45, -98, 1.3, qMul(qAxis(0, 1, 0, 0.9), qAxis(0, 0, 1, 0.06)), 2, 0.5, 0.55, 0);
-  solid(0, 11.3, gy(11.3, -96.6) + 0.1, -96.6, 0.85, qRand(), 1, rnd(), 1, 0);
-  glintAt(10, gy(10, -98) + 0.3, -98, 12, 0.9, 0.4, 3.2, 0.62, 0.78, 0.05);
+  // --- Contact / SIGNAL TOWER (POI 35,-41,-94) — REBUILT 2026-12-03 ("bedah
+  // satu persatu" #1). The old design — a mesa spire at (10,-98) with a 3.4 m
+  // housing on its top — was invisible in playtests: the cap sat ~33 m above
+  // the swimmer, tiny and kelp-hidden, and Ariiq stood at the marker in a
+  // kelp thicket asking "tower-nya mana??". Site survey (JS port of the
+  // W_DENS density field): the basin floor here is -41.6..-44.9 (NOT -38);
+  // the spire's top plateau is only ~15x10 m at y -5, so an on-spire tower
+  // would breach the surface; the shelf between the spire and the (6,-88)
+  // mound is a bumpy apron (relief >= 4.75 m over 9x9 m). So the beacon is
+  // FREESTANDING on a plaza on the flat deep floor at (35,-94): gy = -44.8,
+  // relief 1.2 m over the footprint, 25 m east of the spire (which stays as a
+  // backdrop hill). Kelp is excluded by the NOKELP plaza + lane circles
+  // above; the nearest vents ((6,-90), (8,-84), (9,-37,-92)) are 26+ m away,
+  // so no bubbles cross the plaza. Height budget is set by the basin manta
+  // (ellipse centre (0,-80), y -14 +- 2.5, half-span 5.2 m): a full vsManta
+  // simulation incl. wing bank gives clearance >= 4.4 m (shaft), 1.07 m
+  // (chamber, r 2.5), 0.47 m (crown slab, r 3.25) — but 0 m for anything
+  // above the crown, so the tower tops out AT the crown slab: total height
+  // 26.5 m, top y -18.3, crystal centre y -20.5. The glint beam (non-
+  // physical) continues from the crystal to just under the surface. The FLY
+  // spline passes 25+ m west at y -36..-38 — no conflict.
+  const TX = 35, TZ = -94, TF = gy(TX, TZ); // TF ~ -44.8; everything hangs off the real floor
+  // stepped plinth: 3 BOX tiers (slab y is the CENTRE), tops TF+1.3/+2.6/+3.9
+  slab(TX, TF + 0.65, TZ, 15, 1.3, QI, 0.31);
+  slab(TX, TF + 1.95, TZ, 11.5, 1.3, QI, 0.47);
+  slab(TX, TF + 3.25, TZ, 8.6, 1.3, QI, 0.62);
+  // 4 corner mini-columns on the first tier's exposed ring (two snapped — ruined)
+  for (const [sx, sz, ch] of [[-1, -1, 2.8], [1, -1, 2.8], [1, 1, 1.5], [-1, 1, 2.1]]) {
+    slab(TX + sx * 6.3, TF + 1.5, TZ + sz * 6.3, 1.5, 0.4, QI, rnd());
+    pillar(TX + sx * 6.3, TF + 1.7, TZ + sz * 6.3, 0.8, ch, QI, rnd());
+    slab(TX + sx * 6.3, TF + 1.7 + ch + 0.17, TZ + sz * 6.3, 1.4, 0.34, QI, rnd());
+  }
+  // shaft: 3 COLUMN tiers of decreasing diameter + BOX collar rings
+  slab(TX, TF + 4.3, TZ, 5.6, 0.8, QI, 0.28);        // base collar, top TF+4.7
+  pillar(TX, TF + 4.7, TZ, 3.1, 5.6, QI, 0.36);      // shaft A -> TF+10.3
+  slab(TX, TF + 10.675, TZ, 4.9, 0.75, QI, 0.53);    // collar 1, top TF+11.05
+  pillar(TX, TF + 11.05, TZ, 2.55, 5.4, QI, 0.44);   // shaft B -> TF+16.45
+  slab(TX, TF + 16.8, TZ, 4.2, 0.7, QI, 0.58);       // collar 2, top TF+17.15
+  pillar(TX, TF + 17.15, TZ, 2.0, 5.25, QI, 0.49);   // shaft C -> TF+22.4
+  // beacon chamber: floor slab + 4 corner columns + crown slab
+  slab(TX, TF + 22.7, TZ, 5.2, 0.6, QI, 0.66);       // chamber floor, top TF+23.0
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pillar(TX + sx * 1.55, TF + 23.0, TZ + sz * 1.55, 0.62, 2.9, QI, rnd());
+  slab(TX, TF + 26.2, TZ, 4.6, 0.6, QI, 0.71);        // crown slab, top TF+26.5 = tower top (y ~ -18.3)
+  // the crystal: a big coral cluster (mat 5) standing in the chamber + 2 satellites
+  solid(7, TX, TF + 23.05, TZ, 2.2, qAxis(0, 1, 0, 0.7), 5, 0.62, 1, 0);
+  solid(7, TX + 0.85, TF + 23.05, TZ - 0.5, 1.1, qAxis(0, 1, 0, 2.4), 5, 0.3, 1, 0);
+  solid(8, TX - 0.8, TF + 23.05, TZ + 0.55, 1.0, qAxis(0, 1, 0, 1.5), 5, 0.85, 1, 0);
+  glintAt(TX, TF + 24.3, TZ, 30, 2.4, -1.5, 1.5, 0.6, 0.78, 0.075); // crystal halo (cyan)
+  glintAt(TX, TF + 24.3, TZ, 6, 0.7, -0.5, 0.5, 0.62, 0.74, 0.11);  // bright core
+  // LIGHT BEAM: two staggered spirals of cyan glints from the crystal up
+  // through the whole water column to just under the surface — the
+  // findability device from Ariiq's reference (a vertical shaft of light).
+  for (let y = TF + 25.2, k = 0; y < -1.6; y += 1.35, k++) {
+    const a1 = k * 2.4, a2 = a1 + PI;
+    glint(TX + cos(a1) * 0.55, y, TZ + sin(a1) * 0.55, 0, rnd(), rr(0.62, 0.76), rr(0.05, 0.085), 0);
+    glint(TX + cos(a2) * 0.55, y + 0.65, TZ + sin(a2) * 0.55, 0, rnd(), rr(0.62, 0.76), rr(0.05, 0.085), 0);
+    if (k % 2 === 0) glint(TX, y + 0.3, TZ, 0, rnd(), rr(0.64, 0.74), 0.1, 0); // bright core dots
+  }
+  // ruined plaza dressing — all S/E/W of the tower, clear of the NW approach
+  // lane from POSE 4 (10,-62). Broken columns stand on their own gy().
+  pillar(27.5, gy(27.5, -103.5), -103.5, 1.15, 4.6, QI, 0.4);
+  pillar(43, gy(43, -102), -102, 1.3, 6.4, QI, 0.55);
+  pillar(44.5, gy(44.5, -88), -88, 1.05, 3.4, QI, 0.33);
+  pillar(38.5, gy(38.5, -104.5), -104.5, 1.2, 5.2, QI, 0.61);
+  pillar(33, gy(33, -102) + 0.55, -102, 1.1, 6.0, qAxis(0, 0, 1, PI / 2), 0.47); // fallen column, lying toward -X
+  beam(35, gy(35, -104.8) + 0.3, -104.8, 4.4, 0.6, QI, 0.5);   // stair fragments climbing
+  beam(35, gy(35, -103.2) + 0.6, -103.2, 4.4, 0.6, QI, 0.57);  // toward the plinth from the south
+  for (const [rx, rz, rs] of [[26, -88, 1.6], [45, -97, 2.1], [29, -107, 1.3], [41, -108, 1.8], [24.5, -99, 1.1], [47, -91, 0.9]])
+    slab(rx, gy(rx, rz) + rs * 0.22, rz, rs, rs * 0.62, qAxis(0, 1, 0, rnd() * TAU), rnd()); // cut-stone rubble
 
   // --- Secret / Hidden Arch (POI -40,-41,44): a small crystal tucked under the arch.
   solid(8, -38.5, gy(-38.5, 42.5) + 0.1, 42.5, 1.5, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
@@ -473,73 +566,99 @@ function makeWorld(D, T, flyPts, POSES) {
   glintAt(6, gy(6, 104) + 0.3, 104, 10, 1.6, 0.4, 2.2, 0.84, 0.98, 0.05);
 
   // ==========================================================================
-  // RIXXS: the SUNKEN TEMPLE complex (dressing for the Ancient Ruins zone —
-  // NO new POI; the About POI/tablet stays at the fluke). Built from Ariiq's
-  // classical-ruins references, approximated with ONLY the existing systems:
-  // the engine has no column / staircase / statue / trident geometry, so
-  //   columns    = point mesas (MESAS, like the Observatory ring),
-  //   stairs     = flattened rock chunks (solid ts ~0.22) heavily overlapped,
-  //   fallen col = one chunk rolled ~70 deg across the lower steps,
-  //   balustrade = rows of small chunks along the stair edges.
+  // RIXXS: the SUNKEN TEMPLE complex (Ancient Ruins zone; since the
+  // 2026-12-03 playtest fix it is also POI #15 'Sunken Temple', anchored at
+  // the dais below — the About POI/tablet stays at the fluke). Built from
+  // Ariiq's classical-ruins references. FIRST VERSION (removed): point-mesa
+  // columns + "flattened" chunk stairs — mesas are terrain and the ts field
+  // never flattened the chunks, so the whole complex read as natural rock.
+  // THIS VERSION uses the real architecture meshes (12 BOX / 13 COLUMN /
+  // 14 BEAM, mat 6 cut stone): a BEAM staircase up to a BOX platform, two
+  // standing COLUMNs with plinths/capitals and a partial BEAM lintel, a
+  // fallen COLUMN across the steps, BOX balustrade blocks, and a 5-column
+  // colonnade (below, after the dressing) lining the approach.
   // The complex sits on the canyon floor ~28 m south of the About POI, inside
   // the big canyon CLEARS corridor: verified flat, OUTSIDE the spawn->fluke
-  // sightline (nearest primitive ~25 m from that segment) and clear of the
+  // sightline (nearest primitive ~19 m from that segment) and clear of the
   // FLY spline (see README-RIXXS.md). Layout: colonnade (x -16.5, z -19..-39)
   // lines the approach path (x ~-10.5); the staircase climbs south from
-  // z -40.5 to a raised platform at z -50.5; the Fallen Guardian stands east
+  // z -41 to a raised platform at z -50..-61; the Fallen Guardian stands east
   // of the platform.
   // ==========================================================================
   rseed(17);
   const tBase = gy(-10.5, -46); // canyon floor under the complex
-  // A) the staircase: 7 wide flat slabs ascending southward (~0.55 m rise each)
-  for (let i = 0; i < 7; i++) solid(1, -10.5 + (i % 2 ? 0.15 : -0.15), tBase + 0.1 + i * 0.55, -40.5 - i * 1.15, 3.6, qAxis(0, 1, 0, rr(-0.06, 0.06)), 1, rnd(), 0.22, 0);
-  // the raised platform (a dais ~0.7 m above the top step)
-  solid(2, -10.5, tBase + 3.35, -50.5, 5.6, qAxis(0, 1, 0, 0.3), 1, rnd(), 0.3, 0);
+  // A) the staircase: 7 BEAM steps (6 m wide, 1.5 m deep, 0.55 m rise each)
+  // climbing southward, then the BOX platform (top = tBase + 4.95)
+  for (let i = 0; i < 7; i++) beam(-10.5 + (i % 2 ? 0.12 : -0.12), tBase + 0.275 + i * 0.55, -41.2 - i * 1.45, 6, 0.55, qAxis(0, 1, 0, rr(-0.02, 0.02)), rnd());
+  const tPlat = tBase + 4.95; // platform top surface
+  slab(-10.5, tBase + 4.4, -55.5, 11, 1.1, qAxis(0, 1, 0, 0.02), 0.42);
+  // two standing COLUMNs (10.5 m) on the platform, with plinths + capitals,
+  // and a partial BEAM lintel spanning them (its broken-off end lies on the dais)
+  for (const cx of [-14, -7]) {
+    slab(cx, tPlat + 0.28, -55.5, 2.3, 0.55, QI, rnd());
+    pillar(cx, tPlat + 0.55, -55.5, 1.15, 10.5, QI, rnd());
+    slab(cx, tPlat + 11.31, -55.5, 2.1, 0.52, QI, rnd());
+  }
+  beam(-11.8, tPlat + 12.12, -55.5, 9.5, 1.1, qAxis(0, 1, 0, 0.015), 0.4); // the lintel (overhangs west, stops short east = broken)
+  beam(-5.4, tPlat + 0.35, -52, 4.6, 0.7, qMul(qAxis(0, 1, 0, 0.5), qAxis(1, 0, 0, 0.06)), rnd()); // its broken-off end on the dais
   // a FALLEN column lying diagonally across the lower steps (ref 1)
-  solid(1, -8.6, tBase + 2.2, -42.3, 2.7, qMul(qAxis(0, 1, 0, 0.7), qAxis(0, 0, 1, 1.25)), 1, rnd(), 1, 0);
-  // balustrade rows: small blocks along both stair edges, two knocked missing
+  pillar(-6.2, tBase + 0.9, -42.6, 1.0, 6.5, qMul(qAxis(0, 1, 0, 0.35), qAxis(0, 0, 1, 1.45)), 0.45);
+  // balustrade rows: small BOX blocks along both stair edges, two knocked missing
   for (let i = 0; i < 7; i++) for (const sx of [-1, 1]) {
     if ((sx < 0 && i === 5) || (sx > 0 && i === 2)) continue; // ruin gaps
-    solid(i % 3, -10.5 + sx * 3.9, tBase + 1.05 + i * 0.55, -40.5 - i * 1.15, 0.62, qRand(), 1, rnd(), 1, 0);
+    slab(-10.5 + sx * 3.45, tBase + 0.95 + i * 0.55, -41.2 - i * 1.45, 0.72, 0.8, qAxis(0, 1, 0, rr(-0.15, 0.15)), rnd());
   }
   // gold glints scattered along the steps
-  for (let i = 0; i < 7; i++) glintAt(-10.5, tBase + 0.8 + i * 0.55, -40.5 - i * 1.15, 2, 1.6, 0.2, 0.8, 0, 0.28, 0.04);
+  for (let i = 0; i < 7; i++) glintAt(-10.5, tBase + 0.8 + i * 0.55, -41.2 - i * 1.45, 2, 1.6, 0.2, 0.8, 0, 0.28, 0.04);
   // coral + sponge dressing at the colonnade bases and stair sides
   for (const cz of [-19, -24, -29, -34, -39]) {
     solid(7 + (rnd() * 3 | 0), -16.5 + rr(-2.2, 2.2), gy(-16.5, cz) + 0.1, cz + rr(-1.2, 1.2), rr(1.1, 1.6), qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
     solid(5, -14.6, gy(-14.6, cz + 2) + 0.05, cz + 2, rr(0.7, 1.1), qFromY(0, 1, 0), 4, rnd(), 1, 0);
   }
   for (let i = 0; i < 6; i++) solid(7 + (rnd() * 3 | 0), -10.5 + (i % 2 ? 4.6 : -4.6), gy(-10.5, -40 - i * 2) + 0.1, -40 - i * 2, rr(0.9, 1.4), qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
-  // D) the FALLEN GUARDIAN (ref 2): a tall pedestal of 3 stacked slabs, EMPTY
-  // on top — its statue lies toppled and broken at the base (pale mat 2, the
-  // fluke's stone). The engine's blobby chunks cannot read as a winged figure;
-  // a fallen statue in front of its own pedestal reads honestly as a ruin.
-  solid(2, -3.2, tBase + 0.5, -48, 3.2, qAxis(0, 1, 0, 0.2), 1, rnd(), 0.32, 0);
-  solid(1, -3.2, tBase + 1.75, -48, 2.6, qAxis(0, 1, 0, 0.5), 1, rnd(), 0.34, 0);
-  solid(2, -3.2, tBase + 2.8, -48, 2.0, qAxis(0, 1, 0, 0.1), 2, rnd(), 0.36, 0);
-  solid(1, -3.0, tBase + 0.75, -44.6, 2.5, qMul(qAxis(0, 1, 0, 0.4), qAxis(0, 0, 1, 1.45)), 2, 0.35, 0.55, 0); // the toppled statue
-  solid(3, -1.2, tBase + 0.4, -43.2, 1.5, qRand(), 2, 0.5, 0.6, 0); // its broken-off piece
+  // D) the FALLEN GUARDIAN (ref 2): a pedestal of 3 stacked BOX slabs, EMPTY
+  // on top — its statue (a pale BEAM) lies toppled and broken at the base.
+  // A fallen statue in front of its own pedestal reads honestly as a ruin.
+  slab(-3.2, tBase + 0.5, -48, 4.4, 1.0, qAxis(0, 1, 0, 0.03), rnd());
+  slab(-3.2, tBase + 1.45, -48, 3.6, 0.9, qAxis(0, 1, 0, -0.02), rnd());
+  slab(-3.2, tBase + 2.3, -48, 2.8, 0.8, qAxis(0, 1, 0, 0.04), rnd());
+  beam(-3.0, tBase + 0.5, -44.4, 5.2, 1.0, qMul(qAxis(0, 1, 0, 0.4), qAxis(1, 0, 0, 0.08)), 0.35); // the toppled statue, lying flat
+  slab(-0.9, tBase + 0.35, -43.4, 1.4, 0.7, qRand(), 0.5); // its broken-off piece
   glintAt(-3.2, tBase + 0.3, -48, 8, 2.2, 0.3, 2.6, 0, 0.28, 0.045);
+
+  // B) the COLONNADE (ref 3): 5 real COLUMNs on plinths lining the approach
+  // path at x -16.5 — same positions and top heights as the removed mesas,
+  // the middle one snapped at ~5 m (no capital). Coral dressing at their
+  // bases is in the loops above.
+  for (const [cz, top] of [[-19, -32.5], [-24, -33], [-29, -39.5], [-34, -32], [-39, -33.5]]) {
+    const fb = gy(-16.5, cz);
+    slab(-16.5, fb + 0.3, cz, 2.1, 0.6, QI, rnd());
+    pillar(-16.5, fb + 0.6, cz, 1.2, top - fb - 0.6, QI, rnd());
+    if (top > -35) slab(-16.5, top + 0.26, cz, 2.0, 0.52, QI, rnd()); // capital
+  }
 
   // ==========================================================================
   // RIXXS: the POSEIDON GATE (ref 4) on the grotto approach path at (0, 50):
-  // two mesa pillars (in MESAS) + a flat lintel slab resting across their
-  // tops + capital slabs + a crest of gold glints where the reference has a
-  // trident (no trident geometry exists — the glint crest is the signature).
+  // two real COLUMNs (11 m) on plinths + capitals + one BEAM lintel across
+  // the top + a crest of gold glints where the reference has a trident (no
+  // trident geometry exists — the glint crest is the signature). FIRST
+  // VERSION (removed) used mesa pillars + chunk slabs and read as rock.
   // The reference's ajar doors are deliberately omitted: they would narrow
-  // the swim-through. Opening: ~8.4 m wide (inner faces x +-4.2) x ~8.8 m
-  // tall (floor to lintel underside); the FLY spline threads it at y ~-40
-  // with >3.5 m clearance on every side (see README). Three low steps lead
-  // up to it from the north, as in the reference.
+  // the swim-through. Opening: ~10.1 m wide (column inner faces x +-5.07) x
+  // ~12.3 m tall (floor to lintel underside); the FLY spline threads it at
+  // y ~-40 (see README). Two low BEAM steps lead up to it from the north.
   // ==========================================================================
   rseed(18);
   const gGate = gy(0, 50);
-  solid(1, 0, gGate + 0.1, 43.6, 3.4, qAxis(0, 1, 0, 0.04), 1, rnd(), 0.18, 0);
-  solid(1, 0, gGate + 0.22, 45.4, 3.4, qAxis(0, 1, 0, -0.03), 1, rnd(), 0.18, 0);
-  solid(1, 5.8, gGate + 9.3, 50, 2.2, qAxis(0, 1, 0, 0.1), 2, 0.4, 0.4, 0);  // capital, east pillar
-  solid(1, -5.8, gGate + 9.3, 50, 2.2, qAxis(0, 1, 0, -0.08), 2, 0.45, 0.4, 0); // capital, west pillar
-  solid(1, 0, gGate + 10.4, 50, 6.5, qMul(qAxis(0, 1, 0, 0.05), qAxis(0, 0, 1, 0.03)), 2, 0.4, 0.3, 0); // the lintel
-  for (let i = 0; i < 12; i++) glint(-5 + i * 10 / 11, gGate + 12.4 + (i === 5 || i === 6 ? 0.7 : 0), 50, 0, rnd(), rnd() * 0.28, rr(0.03, 0.055), 0); // gold crest (centre pair raised = the trident's nod)
+  beam(0, gGate + 0.25, 43.6, 5.4, 0.5, qAxis(0, 1, 0, 0.04), rnd()); // approach steps
+  beam(0, gGate + 0.6, 45.6, 5.4, 0.5, qAxis(0, 1, 0, -0.03), rnd());
+  for (const sx of [-1, 1]) {
+    slab(sx * 5.8, gGate + 0.35, 50, 2.4, 0.7, QI, rnd());            // plinth
+    pillar(sx * 5.8, gGate + 0.7, 50, 1.3, 11, QI, rnd());           // pillar (11 m)
+    slab(sx * 5.8, gGate + 12.0, 50, 2.2, 0.6, QI, rnd());           // capital
+  }
+  beam(0, gGate + 12.9, 50, 14.5, 1.2, qAxis(0, 1, 0, 0.02), 0.4);   // the lintel
+  for (let i = 0; i < 12; i++) glint(-5 + i * 10 / 11, gGate + 14.4 + (i === 5 || i === 6 ? 0.7 : 0), 50, 0, rnd(), rnd() * 0.28, rr(0.03, 0.055), 0); // gold crest on the lintel top (centre pair raised = the trident's nod)
   solid(8, 7.6, gy(7.6, 53) + 0.1, 53, 1.5, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
   solid(7, -7.8, gy(-7.8, 47) + 0.1, 47, 1.4, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
 
@@ -549,16 +668,30 @@ function makeWorld(D, T, flyPts, POSES) {
   // world data: far NE past the Observatory, west flats past the Sponge
   // Garden, deep south past the Signal Tower, far east past the Treasure.
   // ==========================================================================
-  // 1) JELLYFISH DRIFT (new POI, far NE open water). The engine has NO
-  // jellyfish system — approximated honestly: bells are tube sponges
-  // (mesh 9) flipped bell-down with a gentle bob (the floating-boulder bob),
-  // strung in a slow river arc, wrapped in cyan glint "plankton".
+  // 1) JELLYFISH DRIFT (POI, far NE open water). The engine has NO jellyfish
+  // system. FIRST ATTEMPT FAILED (playtest 2026-12-03): bells were mesh 9
+  // flipped upside-down — but mesh 9 (meshTubes) is a CLUSTER OF NINE leaning
+  // tubes in a single instance, so inverted it read as pairs of trousers /
+  // legs floating in the kelp. REDESIGN: each bell is now ONE boulder mesh
+  // (0-3, a single continuous icosphere dome) squashed flat (ts 0.55) with
+  // the floating-boulder bob — a silhouette that cannot read as legs — and
+  // the jellyfish read is carried by TENTACLES: 4-5 vertical strings of
+  // small cyan glints hanging 2-4 m under every bell. Fewer, bigger, wider
+  // spaced than the failed version: 11 bells over the same drift arc.
   rseed(19);
-  for (let i = 0; i < 16; i++) {
-    const t = i / 15, bx = 78 + 34 * t + Math.sin(t * PI) * 6, bz = 92 + 26 * t, by = -23 - 5 * Math.sin(t * PI * 0.7) + rr(-1.5, 1.5);
-    solid(9, bx, by, bz, i === 8 ? 1.8 : rr(0.9, 1.5), qMul(qAxis(0, 1, 0, rnd() * TAU), qAxis(1, 0, 0, PI)), 5, rnd(), 1, rr(0.5, 1.0));
+  for (let i = 0; i < 11; i++) {
+    const t = i / 10, bx = 78 + 34 * t + Math.sin(t * PI) * 6, bz = 92 + 26 * t, by = -23 - 5 * Math.sin(t * PI * 0.7) + rr(-1.5, 1.5);
+    const sc = i === 5 ? 1.5 : rr(0.85, 1.3); // bell radius ~0.85-1.5 m -> 1.7-3 m wide dome
+    solid(i % 4, bx, by, bz, sc, qMul(qAxis(0, 1, 0, rnd() * TAU), qAxis(1, 0, 0, rr(-0.15, 0.15))), 5, rnd(), 0.55, rr(0.15, 0.35)); // the dome bell (bob = floating-boulder bob)
+    // tentacles: strings of cyan glints descending from the bell rim + centre
+    const nStr = 4 + (i % 2), tLen = rr(2.2, 3.8);
+    for (let s = 0; s < nStr; s++) {
+      const a = s / nStr * TAU + rnd() * 0.6, ro = s === 0 ? 0 : sc * rr(0.35, 0.55), sx = bx + Math.cos(a) * ro, sz = bz + Math.sin(a) * ro, sl = tLen * rr(0.75, 1);
+      const nG = 5 + (sl / 0.55 | 0);
+      for (let gI = 0; gI <= nG; gI++) glint(sx + rr(-0.12, 0.12), by - sc * 0.35 - sl * gI / nG, sz + rr(-0.12, 0.12), 0, rnd(), 0.62 + rnd() * 0.16, rr(0.03, 0.055), 0);
+    }
   }
-  for (let i = 0; i < 90; i++) glint(rr(74, 116), rr(-30, -16), rr(88, 122), 0, rnd(), 0.62 + rnd() * 0.16, rr(0.02, 0.045), 0); // cyan plankton
+  for (let i = 0; i < 110; i++) glint(rr(74, 116), rr(-30, -16), rr(88, 122), 0, rnd(), 0.62 + rnd() * 0.16, rr(0.02, 0.045), 0); // cyan plankton
   glintAt(95, -24, 105, 14, 2.4, 0.4, 2.4, 0.62, 0.78, 0.05); // a glint halo at the POI anchor bell
   // 2) RAINBOW REEF (new POI, west flats): a hand-laid ring of multi-material
   // coral on top of the dense ZS/HOT/garden dressing added above — every
@@ -589,13 +722,38 @@ function makeWorld(D, T, flyPts, POSES) {
   };
   trail(12.7, 3.4, -2.3, -7.6, 3, 0, 0.28);   // spawn -> fluke, east side
   trail(7.3, 10.6, -7.7, -0.4, 3, 0, 0.28);   // spawn -> fluke, west side
-  trail(-9, -13, -12, -24, 3, 0, 0.28);       // ruins -> temple colonnade
-  trail(-12, -24, -11, -36, 3, 0, 0.28);      // colonnade -> staircase
   trail(68, -17, 87, -27.5, 2.8, 0, 0.28);    // ship bow -> Sunken Treasure
   // Arch Garden glints (the arches themselves are in ARCHES)
   glintAt(-75, gy(-75, -55) + 0.4, -55, 8, 3, 0.3, 2.5, 0.62, 0.78, 0.04);
   glintAt(-88, gy(-88, -68) + 0.4, -68, 6, 2.5, 0.3, 2, 0.62, 0.78, 0.04);
   glintAt(-63, gy(-63, -74) + 0.4, -74, 6, 2.5, 0.3, 2, 0.84, 0.98, 0.04);
+  // WAYFINDING TRAILS v2 (playtest fix 2026-12-03): the low sparse trails
+  // above were too subtle to follow — Ariiq found only 1 of the new areas.
+  // These run at SWIM HEIGHT (~2.2 m above the seabed), spacing ~4.5 m,
+  // with larger glints, as continuous dotted light-lines between landmarks.
+  const trailH = (x0, z0, x1, z1, hue0, hue1) => {
+    const n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / 4.5));
+    for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t + rr(-0.4, 0.4), z = z0 + (z1 - z0) * t + rr(-0.4, 0.4); glint(x, gy(x, z) + 2.2, z, 0, rnd(), hue0 + rnd() * (hue1 - hue0), rr(0.035, 0.06), 0); }
+  };
+  trailH(-9, -14, -10.5, -39, 0, 0.28);        // Ancient Ruins -> Sunken Temple (gold)
+  trailH(48, -2, -20, 14, 0.84, 0.98);         // Sunken Ship -> Rainbow Reef, leg 1 (magenta)
+  trailH(-20, 14, -86, 26, 0.84, 0.98);        // Sunken Ship -> Rainbow Reef, leg 2 (magenta)
+  trailH(67, -58, 45, -95, 0, 0.25);           // Whale Ribcage -> Vent Field, leg 1 (warm gold)
+  trailH(45, -95, 24, -124, 0, 0.25);          // Whale Ribcage -> Vent Field, leg 2 (warm gold)
+  trailH(-60, 8, -70, -25, 0.62, 0.78);        // Sponge Garden -> Arch Garden, leg 1 (cyan)
+  trailH(-70, -25, -75, -55, 0.62, 0.78);      // Sponge Garden -> Arch Garden, leg 2 (cyan)
+  trailH(48, 70, 72, 88, 0.62, 0.78);          // Observatory -> Jellyfish Drift, leg 1 (cyan)
+  trailH(72, 88, 95, 103, 0.62, 0.78);         // Observatory -> Jellyfish Drift, leg 2 (cyan)
+  trailH(14, -68, 27, -85, 0.62, 0.78);        // POSE 4 viewpoint -> Signal Tower plaza (cyan)
+  trailH(-10.5, -50.5, -5, -56, 0.62, 0.78);   // Sunken Temple -> Signal Tower plaza, leg 1 (cyan, lit corridor through the cleared SW lane)
+  trailH(-5, -56, 0, -62, 0.62, 0.78);         // Sunken Temple -> Signal Tower plaza, leg 2 (cyan)
+  trailH(0, -62, 10, -72, 0.62, 0.78);         // Sunken Temple -> Signal Tower plaza, leg 3 (cyan)
+  trailH(10, -72, 20, -82, 0.62, 0.78);        // Sunken Temple -> Signal Tower plaza, leg 4 (cyan)
+  trailH(20, -82, 27, -85, 0.62, 0.78);        // Sunken Temple -> Signal Tower plaza, leg 5 (cyan; joins the POSE 4 trail at the plaza edge)
+  // DESTINATION CONSTELLATIONS: a ring of glints at the centre of the two
+  // dressing-only destinations, so arriving feels like arriving somewhere.
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; glint(24 + Math.cos(a) * 6, gy(24 + Math.cos(a) * 6, -126 + Math.sin(a) * 6) + 2.5, -126 + Math.sin(a) * 6, 0, rnd(), 0.02 + rnd() * 0.2, rr(0.04, 0.065), 0); } // Vent Field heart ring (gold)
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; glint(-75 + Math.cos(a) * 7, gy(-75 + Math.cos(a) * 7, -64 + Math.sin(a) * 7) + 3, -64 + Math.sin(a) * 7, 0, rnd(), 0.62 + rnd() * 0.16, rr(0.04, 0.065), 0); } // Arch Garden heart ring (cyan)
 
   // --- bubbles
   const VENTS = [[4, -44, -3], [4.5, -44, -3.5], [-1, -44, 2], [2, -44, -1], [5.5, -44, -7], [3, -44, -9], [6, -44, -90], [8, -44, -84], [4, -44, -93], [-9, -44, 3], [5, -35, -86], [9, -37, -92], [40, -44, 20], [-56, -44, 12], [10, -44, 80], [-2, -44, 30], [0, -44, -30], [12, -44, 2], [6, -44, -2], [46, -44, 30], [-20, -44, -103], [-52, -44, -12], [4, -44, 70], [9, -44, -74], [4, -44, -78], [14, -44, 26], [26, -44, 40], [-45, -44, -64], [-55, -44, -40], [-58, -44, 22], [-40, -44, 40], [-14, -44, 45], [-1, -44, -9], [-7, -44, -6],
@@ -669,7 +827,7 @@ function makeWorld(D, T, flyPts, POSES) {
   for (let i = 0; i < snow.length; i++) snow[i] = rnd();
 
   const sol = { data: [], ranges: [] }; let si = 0;
-  for (let m = 0; m < 12; m++) { const a = solids[m] || []; sol.ranges.push([si, a.length / 12]); si += a.length / 12; for (let i = 0; i < a.length; i++) sol.data.push(a[i]); }
+  for (let m = 0; m < 15; m++) { const a = solids[m] || []; sol.ranges.push([si, a.length / 12]); si += a.length / 12; for (let i = 0; i < a.length; i++) sol.data.push(a[i]); } // RIXXS: 15 = 12 original + BOX 12, COLUMN 13, BEAM 14
   const packC = (L) => {
     let n = 0; const start = new Uint32Array(nCells + 1);
     for (let c = 0; c < nCells; c++) { start[c] = n; n += L[c].length / 12; }
@@ -729,6 +887,35 @@ function meshTubes() {
     for (let s2 = 0; s2 < 12; s2++) m.tri(n - 12 + s2, n - 12 + (s2 + 1) % 12, c);
   }
   return m;
+}
+// RIXXS: BOX — a unit block (x/z half-extent 0.5 / zh, height 1, centred) with hard
+// edges: every face owns its vertices, so build() gives flat face normals and the
+// silhouette stays a crisp rectangular solid at any instance scale — the thing the
+// noise-displaced chunk meshes (0-3) can never do. The top face is inset ~6% (a
+// chamfered cap) so blocks catch a dressed-stone highlight along the top edge.
+// Instances use mat 6 (cut stone), whose shader treats the instance ts field as a
+// true local-Y scale: world size = (sc, sc*ts, 2*zh*sc). meshBox() is the square
+// slab (platforms, plinths, capitals, pedestals); meshBox(0.125) is the BEAM —
+// depth fixed at length/4 (steps, lintels).
+function meshBox(zh = 0.5) {
+  const m = new Mesh(), b = 0.5, t = 0.47, zt = zh * 0.94;
+  const F = (a, b2, c, d) => { const A = m.v(...a), B = m.v(...b2), C = m.v(...c), D = m.v(...d); m.quad(A, B, C, D); };
+  const B0 = [-b, -b, -zh], B1 = [b, -b, -zh], B2 = [b, -b, zh], B3 = [-b, -b, zh];
+  const T0 = [-t, b, -zt], T1 = [t, b, -zt], T2 = [t, b, zt], T3 = [-t, b, zt];
+  F(T0, T3, T2, T1);       // top
+  F(B0, B1, B2, B3);       // bottom
+  F(B1, B0, T0, T1);       // north (-z)
+  F(B3, B2, T2, T3);       // south (+z)
+  F(B2, B1, T1, T2);       // east (+x)
+  F(B0, B3, T3, T0);       // west (-x)
+  return m;
+}
+// RIXXS: COLUMN — a tapered, fluted column of unit height (base at y=0, like the
+// lathe sponges): radius ~0.46, radiusTop/radiusBottom ~0.87, with a base flare and
+// a capital flare in the profile; 12 radial segments, 12 flutes, near-zero lump so
+// the shaft stays smooth. Instances use mat 6: world height = sc*ts, diameter ~0.92*sc.
+function meshColumn() {
+  return meshLathe([[0, 0, 0.8], [0.47, 0, 0.85], [0.52, 0.035, 1], [0.475, 0.1, 1], [0.44, 0.5, 1], [0.425, 0.9, 1], [0.47, 0.965, 1], [0.5, 1, 1], [0, 1, 0.85]], 12, 0.015, 12);
 }
 // stone whale fluke: SDF of tapered capsules -> surface nets
 function meshFluke() {
