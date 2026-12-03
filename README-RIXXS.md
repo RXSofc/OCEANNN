@@ -10,7 +10,7 @@ The engine, renderer, procedural world, shaders, controls, quality system and au
 
 - **Branding** (`source/template.html`): title and menu now read “RIXXS — Beneath the Surface”, with the welcome line *“Welcome beneath the surface. An ocean of projects, ideas, and discoveries.”* The Dive in flow is unchanged.
 - **Camera bridge** (`source/src/main.js`): the engine publishes its camera state each frame into a preallocated `window.__rixxsCam` object (`x, y, z, yaw, pitch, aspect`). Nothing else about engine behaviour changed.
-- **Portfolio discovery overlay** (second inline `<script>` in `source/template.html`, survives `build.mjs` into the built `index.html`): its own `requestAnimationFrame` loop reads `__rixxsCam`, projects floating HTML markers for each discovery using the engine's own camera basis and `TANH = 0.6` half-fov tangent, shows a proximity prompt (“Press E to inspect”, or a tap button on touch), and opens glass portfolio panels. The HUD shows the **RIXXS** brand, a `✦ Discovered x / 12` counter, and a “nearest discovery” distance + direction hint. Pressing **E** near a discovery is captured by the overlay before the engine sees it, so it inspects instead of swimming up; opening a panel exits pointer lock (the engine menu appears behind the panel), and **Close** resumes through the menu's own Dive/Resume button, exactly like the template's existing flow.
+- **Portfolio discovery overlay** (second inline `<script>` in `source/template.html`, survives `build.mjs` into the built `index.html`): its own `requestAnimationFrame` loop reads `__rixxsCam`, projects floating HTML markers for each discovery using the engine's own camera basis and `TANH = 0.6` half-fov tangent, shows a proximity prompt (“Press E to inspect”, or a tap button on touch), and opens glass portfolio panels. The HUD shows the **RIXXS** brand, a `✦ Discovered x / 15` counter, and a “nearest discovery” distance + direction hint. Pressing **E** near a discovery is captured by the overlay before the engine sees it, so it inspects instead of swimming up; opening a panel exits pointer lock (the engine menu appears behind the panel), and **Close** resumes through the menu's own Dive/Resume button, exactly like the template's existing flow.
 - **Ocean content** (`source/src/world.js`):
   - A **Signal Tower**: a tall narrow rock spire mesa beside the surface pillar near viewpoint 2 (terrain primitive added to `MESAS`; primitive counts are passed to the shaders dynamically, and camera collision uses the same density field, so the tower is solid like all terrain).
   - **Ancient Ruins dressing**: three broken stone columns (rock-chunk instances) placed around the whale fluke so the sculpture area reads as ruins.
@@ -19,7 +19,7 @@ The engine, renderer, procedural world, shaders, controls, quality system and au
 - **Upstream buttons removed**: the menu footer's GitHub and Ko-fi “Support” anchors linking to the original author's pages are gone, replaced by a single small glass credit line — “Engine · Abyssal Garden (MIT)”. Full MIT attribution remains in `LICENSE` and this file.
 - **Portfolio data**: placeholder content lives **in the overlay script's `PORTFOLIO` object** at the top of the second `<script>` in `source/template.html` (clearly commented “EDIT YOUR PORTFOLIO CONTENT HERE”). It mirrors `assets/js/data/portfolio-data.js` from the Three.js build, placeholders only — replace the bracketed text and empty links with real content, then rebuild.
 
-## Discovery map (12 discoveries)
+## Discovery map (15 discoveries)
 
 Coordinates are world metres `[x, y, z]` from the overlay's `POIS` array in `source/template.html`.
 
@@ -37,6 +37,9 @@ Coordinates are world metres `[x, y, z]` from the overlay's `POIS` array in `sou
 | 10 | **Whale Ribcage** (6 half-buried ribs + spine ridge, SE flats) | (67, -37, -58) | Field Notes (lore) |
 | 11 | **Sunken Treasure** (end of the ship debris field, east of the bow) | (88, -31, -28) | Secret — chest placeholder, future CV download |
 | 12 | **Heart of the Grotto** (crystal cluster by the tunnel mouth) | (6, -34, 104) | Secret / easter egg |
+| 13 | **Jellyfish Drift** (11 single-dome bells with cyan glint tentacles, far NE) | (95, -25, 105) | Field Notes (lore) |
+| 14 | **Rainbow Reef** (dense multi-colour coral slope, west flats) | (-88, -30, 28) | Field Notes (lore) |
+| 15 | **Sunken Temple** (staircase + colonnade + Fallen Guardian + Poseidon Gate, ~28 m south of the ruins) | (-10.5, -40, -50.5) | Field Notes (lore) |
 
 ## Ocean expansion changelog
 
@@ -122,6 +125,26 @@ Emptiest sectors from the world data: far NE past the Observatory, west flats pa
 
 Build after this change: **126.4 kB minified** (48.5 kB gzipped).
 
+## Changelog — playtest fixes: jellyfish redesign + findability (2026-12-03)
+
+Ariiq playtested the live Pages build and reported two failures: (1) the Jellyfish Drift read as **pairs of floating trousers/legs**, and (2) he **couldn't find** the temple, Rainbow Reef, Vent Field or Arch Garden — only the drift.
+
+### Jellyfish redesign — the twin-tube cause, confirmed in the mesh source
+
+Mesh 9 is `meshTubes()` (world.js): **a cluster of NINE leaning tubes in a single instance**. The first attempt flipped that cluster upside-down as a "bell" — inverted, nine parallel tubes read unmistakably as legs/trousers (his screenshot shows exactly the Λ silhouettes). Fix:
+
+- **All mesh-9 instances removed from the drift** (verified: zero `solid(9, …)` in the drift block; the two remaining upright mesh-9 seabed sponges elsewhere — grotto dressing, Observatory altar — are untouched, they stand on the ground as sponges should).
+- Each of **11 bells** is now a **single boulder mesh (0–3)** — one continuous icosphere dome — squashed flat (`ts 0.55`), 1.7–3 m wide, violet material 5, with the floating-boulder bob (0.15–0.35). No paired vertical elements exist anywhere in the drift.
+- **Tentacles**: 4–5 vertical strings of small cyan glints hang 2.2–3.8 m under every bell (~290 glints) — the light-strings carry the jellyfish read; plankton raised 90 → 110 cyan glints; anchor halo kept. FLY clearance re-computed: spline stays ≥ ~60 m from every bell.
+
+### Findability — a POI for the temple + light-line trails
+
+- **Sunken Temple is now POI #15** (-10.5, -40, -50.5, r 15, anchored at the staircase dais) with a field-notes placeholder panel (same `lore` mechanism as Sponge Garden). Discovery total 14 → **15**; the built HUD reads **"Discovered 0 / 15"** (the initial HUD string in the template was also corrected — it previously lagged one version behind the runtime count).
+- **Wayfinding trails v2**: the old low sparse breadcrumbs were too subtle. New trails run at **swim height (~2.2 m above the seabed)**, spacing ~4.5 m, larger glints (0.035–0.06), as continuous dotted light-lines: Ancient Ruins → Sunken Temple (gold); Sunken Ship → Rainbow Reef (magenta, 2 legs via (-20, 14)); Whale Ribcage → Vent Field (warm gold, 2 legs via (45, -95)); Sponge Garden → Arch Garden (cyan, 2 legs via (-70, -25)); Observatory → Jellyfish Drift (cyan, 2 legs via (72, 88)). The spawn→fluke side trails are unchanged and still offset from the sightline.
+- **Destination constellations**: a 14-glint ring at the Vent Field centre (24, -126, gold) and at the Arch Garden centre (-75, -64, cyan), so both dressing-only destinations feel like arrivals.
+
+Build after this change: **128.0 kB minified** (49.0 kB gzipped), 131,144 bytes on disk. NOTE: repo `RXSofc/OCEANNN`'s `index.html` must be updated with this build for the live Pages site to change (blob SHA of the new file is in the delivery report).
+
 ## Controls
 
 Unchanged from Abyssal Garden: **WASD** swim, **mouse** look, **Q / E** down / up, **Shift** faster, **1–6** viewpoints, **Esc** menu, **M** mute, **H** stats. Touch: hold to swim, slide to steer, second finger faster — plus a tap **Inspect** button on the discovery prompt. **E** (or tap) at a discovery prompt opens its panel.
@@ -135,7 +158,7 @@ npm run build            # minified single-file ../index.html
 npm run build:readable   # unminified ../index.html, for debugging
 ```
 
-Verified build sizes: unmodified upstream — 97.2 kB minified / 154.7 kB readable. RIXXS — **111.0 kB minified** (43.8 kB gzipped) / **169.7 kB readable**; after the GlassMorphism restyle — **113.3 kB minified** (43.7 kB gzipped); after the ocean expansion (12 discoveries) — **117.0 kB minified** (45.0 kB gzipped) / **179.6 kB readable**; after the pause-bug fix + POI artifacts — **121.7 kB minified** (46.9 kB gzipped) / **189.0 kB readable**; after the temple complex + ocean expansion (14 discoveries) — **126.4 kB minified** (48.5 kB gzipped) / **201.7 kB readable**.
+Verified build sizes: unmodified upstream — 97.2 kB minified / 154.7 kB readable. RIXXS — **111.0 kB minified** (43.8 kB gzipped) / **169.7 kB readable**; after the GlassMorphism restyle — **113.3 kB minified** (43.7 kB gzipped); after the ocean expansion (12 discoveries) — **117.0 kB minified** (45.0 kB gzipped) / **179.6 kB readable**; after the pause-bug fix + POI artifacts — **121.7 kB minified** (46.9 kB gzipped) / **189.0 kB readable**; after the temple complex + ocean expansion (14 discoveries) — **126.4 kB minified** (48.5 kB gzipped) / **201.7 kB readable**; after the jellyfish redesign + findability fix (15 discoveries) — **128.0 kB minified** (49.0 kB gzipped).
 
 ## Deploy (GitHub Pages)
 
