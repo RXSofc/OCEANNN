@@ -394,6 +394,7 @@ const panel = $rx('rxpanel'), panelBody = $rx('rxbody'), markersEl = $rx('rxmark
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const found = new Set();
 let nearPoi = null, openPoi = null;
+window.__rixxsPanelOpen = false; // read by src/main.js's pointerlockchange handler (pause-bug fix)
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 for (const poi of POIS) { const mk = document.createElement('div'); mk.className = 'rxm'; mk.innerHTML = '<i></i>' + esc(poi.label); mk.style.display = 'none'; markersEl.appendChild(mk); poi.el = mk; }
 function updateCount() { hudCount.textContent = '✦ Discovered ' + found.size + ' / ' + POIS.length; }
@@ -422,18 +423,39 @@ function openPanel(poi) {
   panel.hidden = false;
   if (!found.has(poi.id)) { found.add(poi.id); poi.el.classList.add('done'); updateCount(); }
   promptEl.classList.remove('show');
+  // RIXXS fix: flag FIRST, then exit the lock. src/main.js's pointerlockchange handler
+  // checks this flag and skips ui(true), so opening a panel no longer opens the pause
+  // menu underneath it (previously every artifact press also "pressed pause").
+  window.__rixxsPanelOpen = true;
   if (!isTouch && document.pointerLockElement) document.exitPointerLock();
 }
 function closePanel() {
   if (!openPoi) return;
   openPoi = null;
   panel.hidden = true;
-  if (!isTouch && document.body.className === 'm') $rx('d').click();
+  // Clear the flag BEFORE any re-lock attempt, so the pointerlockchange that follows
+  // is processed normally by the engine (ui(false) -> back to swimming).
+  window.__rixxsPanelOpen = false;
+  if (isTouch) return;
+  if (document.body.classList.contains('m')) { $rx('d').click(); return; } // a real pause happened meanwhile: resume via the menu's own button, as before
+  // Normal path: the engine never entered menu state, so just take the mouse back,
+  // mirroring the engine's capture() in src/main.js. If the browser refuses (it can
+  // throttle re-lock right after an exit), the engine's canvas click handler re-locks
+  // on the swimmer's next click — same fallback as the unmodified engine.
+  const cvs = document.getElementById('c');
+  try {
+    const p = cvs.requestPointerLock({ unadjustedMovement: true });
+    if (p && p.catch) p.catch(() => { try { cvs.requestPointerLock(); } catch (_) {} });
+  } catch (_) { try { cvs.requestPointerLock(); } catch (_) {} }
 }
-$rx('rxclose').addEventListener('click', closePanel);
-panel.addEventListener('click', (e) => { if (e.target === panel) closePanel(); });
-$rx('rxbtn').addEventListener('click', () => { if (nearPoi) openPanel(nearPoi); });
+$rx('rxclose').addEventListener('click', (e) => { e.stopPropagation(); closePanel(); });
+panel.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === panel) closePanel(); });
+$rx('rxbtn').addEventListener('click', (e) => { e.stopPropagation(); if (nearPoi) openPanel(nearPoi); });
 addEventListener('keydown', (e) => {
+  // While a panel is open the engine is still in swim state (see the fix above), so
+  // swallow movement keys here — otherwise WASD/Q would swim blindly behind the panel.
+  // H (stats) and M (mute) still pass, exactly as they do behind the pause menu.
+  if (openPoi && e.code !== 'KeyE' && e.code !== 'Escape' && e.code !== 'KeyH' && e.code !== 'KeyM') { e.stopPropagation(); e.preventDefault(); return; }
   if (e.code === 'KeyE' && !e.repeat) {
     if (openPoi) { e.stopPropagation(); e.preventDefault(); closePanel(); }
     else if (nearPoi && document.body.classList.contains('g')) { e.stopPropagation(); e.preventDefault(); openPanel(nearPoi); }
@@ -448,6 +470,7 @@ function loop() {
   const fx = cp * sy, fy = sp, fz = -cp * cyw, rxv = cyw, rzv = sy;
   const ux = -rzv * sp, uy = rzv * fx - rxv * fz, uz = rxv * sp;
   let best = null, bestD = 1e9, near = null, nearD = 1e9;
+  const placed = []; // screen spots already taken by a visible marker this frame
   for (const poi of POIS) {
     const dx = poi.pos[0] - C.x, dy = poi.pos[1] - C.y, dz = poi.pos[2] - C.z;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -456,10 +479,21 @@ function loop() {
     const el = poi.el, w = dx * fx + dy * fy + dz * fz;
     if (w < 1 || d > 85) { el.style.display = 'none'; continue; }
     const nx = (dx * rxv + dz * rzv) / (w * TANH * C.aspect), ny = (dx * ux + dy * uy + dz * uz) / (w * TANH);
-    if (nx < -1.05 || nx > 1.05 || ny < -1.05 || ny > 1.05) { el.style.display = 'none'; continue; }
+    // Tighter than the old ±1.05: a marker whose anchor point sits past these bounds would
+    // render half-clipped against the screen edge (the three ship markers used to stack,
+    // cut off, along the top). Off-screen or behind -> hidden, never edge-clamped.
+    if (nx < -0.92 || nx > 0.92 || ny < -0.88 || ny > 0.88) { el.style.display = 'none'; continue; }
+    const sx = nx * 0.5 + 0.5, sy2 = 0.5 - ny * 0.5;
+    // Cluster suppression: if another marker already occupies nearly the same spot
+    // (the 3 ship artifacts project onto each other from far away), show only the
+    // first — they separate on screen as the swimmer gets closer.
+    let clump = false;
+    for (const q of placed) if (Math.abs(q[0] - sx) < 0.09 && Math.abs(q[1] - sy2) < 0.07) { clump = true; break; }
+    if (clump) { el.style.display = 'none'; continue; }
+    placed.push([sx, sy2]);
     el.style.display = 'block';
-    el.style.left = ((nx * 0.5 + 0.5) * 100).toFixed(2) + '%';
-    el.style.top = ((0.5 - ny * 0.5) * 100).toFixed(2) + '%';
+    el.style.left = (sx * 100).toFixed(2) + '%';
+    el.style.top = (sy2 * 100).toFixed(2) + '%';
     el.style.opacity = d > 60 ? '0.45' : '0.95';
   }
   nearPoi = best;

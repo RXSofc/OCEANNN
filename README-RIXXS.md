@@ -49,6 +49,34 @@ Everything below was added with the engine's own systems only (`MESAS` / `ARCHES
 - **Plateau clears** were added over all four new sites so the procedural plateau can't swallow the landmarks.
 - All added terrain was checked against the `FLY` camera spline in `main.js`: the closest approach is the westernmost rib arch, still ~5 m clear of the path horizontally (and ~19 m in 3D, since the path flies at y ≈ -30 there). POI surroundings stay swimmable: ribs are open rings, observatory columns stand ~8 m apart.
 
+## Changelog — pause-bug fix + visible artifacts at every POI
+
+**Bug: opening any artifact panel also opened the pause menu.** Root cause, traced through the handlers: the overlay's `openPanel()` calls `document.exitPointerLock()` to free the cursor, and `src/main.js` had `document.addEventListener('pointerlockchange', () => ui(!document.pointerLockElement))` — *any* pointer-lock loss is treated as Esc, so `ui(true)` switched the page to menu state (`body.className = 'm'`) underneath every panel (visible as a menu plate peeking out below the panel in Ariiq's screenshot). Fix, three parts:
+
+1. `src/main.js` (the only engine patch): the `pointerlockchange` handler now returns early when `window.__rixxsPanelOpen` is set. Real lock losses (Esc, Alt-Tab) never set the flag, so pause behaviour is unchanged.
+2. `template.html` overlay: `openPanel()` sets `window.__rixxsPanelOpen = true` *before* exiting the lock; `closePanel()` clears it *before* re-locking — via the menu's Resume button if a real pause somehow intervened, otherwise by re-requesting pointer lock directly (mirroring the engine's `capture()`, with the engine's canvas-click re-lock as fallback). While a panel is open, the overlay's capture-phase key handler also swallows movement keys (WASD/Q/Shift/digits — everything except E/Esc/H/M), because the engine stays in swim state and would otherwise swim blindly behind the panel. Clicks on the panel, Close and Inspect buttons now `stopPropagation()`.
+3. Event flow after the fix: **E / Inspect tap → panel opens, engine stays in `g` state, no menu** → **Close / E / Esc → panel closes, pointer re-locks, swimming resumes** → **Esc while swimming (no panel) → pause menu, exactly as before** → **Dive/Resume from a real pause → unchanged**.
+
+**Every POI now has a physical artifact** (previously the anchors were invisible points; only HTML markers showed). All built from `world.js`'s existing `solid()` meshes/materials and the glint system (hues per `pal()` in `shaders.js`), all small and seabed/structure-sited, all re-checked against the sampled FLY spline (tightest: the moved Sponge cluster, 1.9 m clear beyond its radius; everything else ≥ 2.7 m):
+
+| POI | Artifact | At |
+|---|---|---|
+| About — Ancient Ruins | Carved stone tablet (mesh 1, pale stone mat 2) + 10 gold glints | (-9, gy, -12) |
+| About — Ancient Ruins | **Halo gate**: a giant ring arch (major 15, minor 2.2, squash 1.2, yaw 0.94) *behind* the whale fluke at (-11.5, -31, -8.7), framing it from the spawn view; a processional pathway of 6 short broken pillars in two rows on the spawn-side approach; a 16-glint gold arc over the fluke base. **The fluke's own solid/SDF was not modified in any way.** Ring clearance: 22.1 m beyond the tube from the FLY spline, 3.75 m beyond the tube from the fluke's volume | ring (-11.5, -31, -8.7); pillars (0.3,-4.4) (3.6,-2.1) (6.8,0.3) / (-3.9,1.2) (-0.6,3.5) (2.6,5.9) |
+| Projects ×3 — Sunken Ship | Crystal cluster (branching coral mat 5) on a rock pedestal at each anchor + 8 cyan glints each | (52,-25,0), (59,-20,9), (66,-24,16) |
+| Skills — The Observatory | Crystal cluster (3 corals, centre sc 2.6) on the altar (top -40.5) + 12 cyan glints | (48, -40.4, 70) |
+| Interests — Purple Grotto | Bright coral cluster + sponge + 10 magenta glints | (6, gy, 84) |
+| Contact — Signal Tower | Pale beacon stone (mat 2) + support rock + 12 cyan glints rising in a column | (10, gy, -98) |
+| Secret — Hidden Arch | Small crystal (sc 1.5) tucked by the arch + 8 magenta glints | (-38.5, gy, 42.5) |
+| Sponge Garden — Field Notes | Oversized sponge cluster (sc 1.35–1.9 vs ambient 0.35–0.9) + coral accent + 8 green glints; shifted ~5 m WNW of the anchor because the FLY camera passes through the anchor point itself | (-64.5, gy, 11) |
+| Whale Ribcage | Big pale skull rock (mesh 0, sc 3.0, mat 2) + jaw rock at the east/head end of the ribs + 8 gold glints | (83, gy, -58) |
+| Sunken Treasure | Existing chest + a fountain of 16 extra gold glints rising 0.4–3.2 m off it | (88, gy, -28) |
+| Heart of the Grotto | Existing crystal cluster + 10 extra, larger magenta glints | (6, gy, 104) |
+
+**Marker edge behaviour:** markers whose anchor projects outside ±0.92 / ±0.88 of the screen are now hidden (was ±1.05, which let them render half-clipped along the edges), and a cluster-suppression pass hides any marker that would land within ~9% × 7% of an already-shown one — the three Sunken Ship markers no longer stack at the top edge from far away; they separate as you swim closer. On-screen markers are unchanged.
+
+Build after this fix: **121.7 kB minified** (46.9 kB gzipped) / 189.0 kB readable.
+
 ## Controls
 
 Unchanged from Abyssal Garden: **WASD** swim, **mouse** look, **Q / E** down / up, **Shift** faster, **1–6** viewpoints, **Esc** menu, **M** mute, **H** stats. Touch: hold to swim, slide to steer, second finger faster — plus a tap **Inspect** button on the discovery prompt. **E** (or tap) at a discovery prompt opens its panel.
@@ -62,7 +90,7 @@ npm run build            # minified single-file ../index.html
 npm run build:readable   # unminified ../index.html, for debugging
 ```
 
-Verified build sizes: unmodified upstream — 97.2 kB minified / 154.7 kB readable. RIXXS — **111.0 kB minified** (43.8 kB gzipped) / **169.7 kB readable**; after the GlassMorphism restyle — **113.3 kB minified** (43.7 kB gzipped); after the ocean expansion (12 discoveries) — **117.0 kB minified** (45.0 kB gzipped) / **179.6 kB readable**.
+Verified build sizes: unmodified upstream — 97.2 kB minified / 154.7 kB readable. RIXXS — **111.0 kB minified** (43.8 kB gzipped) / **169.7 kB readable**; after the GlassMorphism restyle — **113.3 kB minified** (43.7 kB gzipped); after the ocean expansion (12 discoveries) — **117.0 kB minified** (45.0 kB gzipped) / **179.6 kB readable**; after the pause-bug fix + POI artifacts — **121.7 kB minified** (46.9 kB gzipped) / **189.0 kB readable**.
 
 ## Deploy (GitHub Pages)
 

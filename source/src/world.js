@@ -33,6 +33,11 @@ const ARCHES = [
   [70, -44.5, -58, 1.57, 7.2, 1.5, 1.25], [74.5, -44.5, -58, 1.57, 6.4, 1.5, 1.25], [79, -44.5, -58, 1.57, 5.2, 1.5, 1.25],
   // RIXXS: the Observatory ring — one big arch encircling the column ring
   [48, -40, 70, 0.8, 10.5, 1.8, 1.15],
+  // RIXXS: the halo gate BEHIND the whale fluke (the fluke itself is untouched). From the
+  // spawn viewpoint (POSES[0] camera at (10, 7) looking at the fluke at (-5, -4)) the ring
+  // sits ~8 m past the fluke on that view axis, yaw 0.94 so its face is parallel to the
+  // fluke's face; major 15 makes the ~17 m fluke sit inside the opening like a halo.
+  [-11.5, -31, -8.7, 0.94, 15, 2.2, 1.2],
 ];
 // carved tunnels: ax, ay, az, radius, bx, by, bz
 const HOLES = [
@@ -358,6 +363,94 @@ function makeWorld(D, T, flyPts, POSES) {
   solid(1, 5.2, gy(5.2, 105.8) - 0.2, 105.8, 1.1, qRand(), 1, rnd(), 1, 0);
   solid(3, 7, gy(7, 102.6) - 0.2, 102.6, 0.9, qRand(), 1, rnd(), 1, 0);
   for (let i = 0; i < 12; i++) glint(6 + rr(-2, 2), gy(6, 104) + rr(0.3, 1.4), 104 + rr(-2, 2), 0, rnd(), 0.82 + rnd() * 0.18, rr(0.015, 0.035), 0);
+
+  // ==========================================================================
+  // RIXXS: a VISIBLE physical artifact at every discovery (POI) anchor.
+  // Previously the POIs were invisible points + HTML markers only — swimmers
+  // arrived at "something" and found bare rock. Each artifact below uses only
+  // the existing solid() meshes/materials and the glint system (glint hue:
+  // <0.3 gold, 0.3-0.6 green, 0.6-0.8 cyan, >0.8 magenta — see pal() in
+  // shaders.js). All are small (<= ~3 m), sit on the seabed/structure at the
+  // anchor, and were checked against the FLY spline (see README-RIXXS.md).
+  // The whale fluke's own solid (mesh 10 above) is NOT modified by any of this.
+  // ==========================================================================
+  rseed(16);
+  const glintAt = (x, y, z, n, r, h0, h1, hue0, hue1, sMax) => { for (let i = 0; i < n; i++) glint(x + rr(-r, r), y + rr(h0, h1), z + rr(-r, r), 0, rnd(), hue0 + rnd() * (hue1 - hue0), rr(0.015, sMax), 0); };
+
+  // --- About / Ancient Ruins (POI -9,-33,-10): a carved stone tablet + gold glints.
+  // Pale smooth stone (mat 2, the fluke's material) on a slab near the ruins columns.
+  solid(1, -9, gy(-9, -12) + 0.55, -12, 1.45, qMul(qAxis(0, 1, 0, 0.55), qAxis(0, 0, 1, 0.07)), 2, 0.42, 0.55, 0);
+  glintAt(-9, gy(-9, -12) + 0.4, -12, 10, 1.0, 1.0, 2.2, 0, 0.28, 0.045);
+  // RIXXS: processional pathway to the fluke — two rows of short broken pillars on the
+  // spawn-side approach (rows ~7 m apart, tops 1-3 m, swim-over height), one fallen.
+  // The fluke itself is untouched; these only frame the walk/swim up to it.
+  const pathPillars = [
+    [0.3, -4.4, 1.3, 0], [3.6, -2.1, 0.95, 0], [6.8, 0.3, 1.5, 0],
+    [-3.9, 1.2, 1.05, 0], [-0.6, 3.5, 1.4, 1], [2.6, 5.9, 0.85, 0],
+  ];
+  pathPillars.forEach((p, i) => {
+    const q = p[3] ? qMul(qAxis(0, 1, 0, rnd() * TAU), qAxis(0, 0, 1, 1.35)) : qMul(qAxis(0, 1, 0, rnd() * TAU), qAxis(0, 0, 1, rr(-0.14, 0.14)));
+    solid(i % 4, p[0], gy(p[0], p[1]) - 0.25, p[1], p[2], q, 1, rnd(), 1, 0);
+  });
+  // RIXXS signature: a dense gold glint arc over the fluke base, in the fluke's facing
+  // plane (width axis (0.36, -0.93) from its yaw) — a sparkle halo echoing the stone ring.
+  { const gyB = gy(-5, -4); for (let i = 0; i < 16; i++) { const a = PI * (0.08 + 0.84 * i / 15); glint(-5 + 0.36 * cos(a) * 6.5, gyB + 1 + sin(a) * 6.5, -4 - 0.93 * cos(a) * 6.5, 0, rnd(), rnd() * 0.28, rr(0.025, 0.05), 0); } }
+
+  // --- Projects x3 (ship): a crystal cluster (branching coral, mat 5) on a rock
+  // pedestal at each artifact anchor on/around the hull, with cyan glints.
+  const projCrystals = [[52, -25, 0, 8, 1.9], [59, -20, 9, 7, 2.1], [66, -24, 16, 9, 1.8]];
+  for (const pc of projCrystals) {
+    solid(0, pc[0], pc[1] - 0.9, pc[2], 1.15, qRand(), 1, rnd(), 1, 0);
+    solid(pc[3], pc[0], pc[1] - 0.2, pc[2], pc[4], qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
+    glintAt(pc[0], pc[1] - 0.4, pc[2], 8, 1.3, 0.6, 1.9, 0.62, 0.78, 0.045);
+  }
+
+  // --- Skills / The Observatory (POI 48,-36,70): crystal cluster on the centre
+  // altar (mesa top -40.5) — the screenshot-2 spot, made unmissable, + cyan glints.
+  solid(8, 48, -40.35, 70, 2.6, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
+  solid(7, 46.8, -40.35, 68.9, 1.7, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
+  solid(9, 49.3, -40.35, 71.2, 1.7, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
+  glintAt(48, -39.2, 70, 12, 1.6, 0.4, 2.0, 0.62, 0.78, 0.05);
+
+  // --- Interests / Purple Grotto (POI 6,-31,84): bright coral cluster + magenta glints.
+  solid(8, 6, gy(6, 84) + 0.15, 84, 2.2, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
+  solid(7, 4.5, gy(4.5, 82.5) + 0.1, 82.5, 1.6, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
+  solid(5, 7.6, gy(7.6, 85.5) + 0.05, 85.5, 1.25, qFromY(0, 1, 0), 4, rnd(), 1, 0);
+  glintAt(6, gy(6, 84) + 0.2, 84, 10, 1.6, 0.3, 1.7, 0.84, 0.98, 0.045);
+
+  // --- Contact / Signal Tower base (POI 10,-38,-98): a pale beacon stone + a
+  // rising column of cyan glints, like a signal repeating up the spire.
+  solid(1, 10, gy(10, -98) + 0.45, -98, 1.3, qMul(qAxis(0, 1, 0, 0.9), qAxis(0, 0, 1, 0.06)), 2, 0.5, 0.55, 0);
+  solid(0, 11.3, gy(11.3, -96.6) + 0.1, -96.6, 0.85, qRand(), 1, rnd(), 1, 0);
+  glintAt(10, gy(10, -98) + 0.3, -98, 12, 0.9, 0.4, 3.2, 0.62, 0.78, 0.05);
+
+  // --- Secret / Hidden Arch (POI -40,-41,44): a small crystal tucked under the arch.
+  solid(8, -38.5, gy(-38.5, 42.5) + 0.1, 42.5, 1.5, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
+  glintAt(-38.5, gy(-38.5, 42.5) + 0.2, 42.5, 8, 1.2, 0.3, 1.5, 0.84, 0.98, 0.04);
+
+  // --- Sponge Garden notes (POI -60,-31,8): an oversized sponge cluster (ambient
+  // sponges are sc 0.35-0.9; these are 1.3-1.9) + one coral accent + green glints.
+  // Placed ~5 m WNW of the anchor: the scripted FLY camera passes through
+  // (-60, -38, 10) itself, so the cluster must not sit on the anchor point.
+  solid(5, -64.5, gy(-64.5, 11) + 0.05, 11, 1.9, qFromY(0, 1, 0), 4, rnd(), 1, 0);
+  solid(4, -63, gy(-63, 12.8) + 0.05, 12.8, 1.45, qFromY(0, 1, 0), 4, rnd(), 1, 0);
+  solid(6, -66, gy(-66, 9.8) + 0.05, 9.8, 1.35, qFromY(0, 1, 0), 4, rnd(), 1, 0);
+  solid(7, -63.8, gy(-63.8, 9.2) + 0.05, 9.2, 1.15, qAxis(0, 1, 0, rnd() * TAU), 5, rnd(), 1, 0);
+  glintAt(-64.5, gy(-64.5, 11) + 0.2, 11, 8, 1.5, 0.3, 1.4, 0.35, 0.55, 0.04);
+
+  // --- Whale Ribcage (POI 67,-37,-58): a big pale skull rock at the east (head) end
+  // of the rib row + a jaw rock, with gold glints where the eyes would be.
+  solid(0, 83, gy(83, -58) + 0.9, -58, 3.0, qMul(qAxis(0, 1, 0, 2.2), qAxis(1, 0, 0, 0.25)), 2, 0.3, 0.5, 0);
+  solid(2, 85.6, gy(85.6, -56.2) + 0.3, -56.2, 1.7, qRand(), 2, 0.55, 0.6, 0);
+  glintAt(83, gy(83, -58) + 0.6, -58, 8, 1.8, 0.6, 2.2, 0, 0.28, 0.045);
+
+  // --- Sunken Treasure (POI 88,-31,-28): the chest already exists above — this is a
+  // fountain of extra gold glints rising off it, so it reads as treasure from afar.
+  glintAt(88, gy(88, -28) + 0.5, -28, 16, 1.2, 0.4, 3.2, 0, 0.28, 0.05);
+
+  // --- Heart of the Grotto (POI 6,-34,104): the crystal cluster already exists
+  // above — extra, larger magenta glints so the heart visibly glows.
+  glintAt(6, gy(6, 104) + 0.3, 104, 10, 1.6, 0.4, 2.2, 0.84, 0.98, 0.05);
 
   // --- bubbles
   const VENTS = [[4, -44, -3], [4.5, -44, -3.5], [-1, -44, 2], [2, -44, -1], [5.5, -44, -7], [3, -44, -9], [6, -44, -90], [8, -44, -84], [4, -44, -93], [-9, -44, 3], [5, -35, -86], [9, -37, -92], [40, -44, 20], [-56, -44, 12], [10, -44, 80], [-2, -44, 30], [0, -44, -30], [12, -44, 2], [6, -44, -2], [46, -44, 30], [-20, -44, -103], [-52, -44, -12], [4, -44, 70], [9, -44, -74], [4, -44, -78], [14, -44, 26], [26, -44, 40], [-45, -44, -64], [-55, -44, -40], [-58, -44, 22], [-40, -44, 40], [-14, -44, 45], [-1, -44, -9], [-7, -44, -6]];

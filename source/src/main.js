@@ -638,7 +638,11 @@ const go = () => {
 bDive.onclick = go; $('o').onclick = () => ui(true);
 // detail buttons: the current level is lit, the others reload the page with theirs
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { keep('abyssal', 2 - i); location.reload(); }; });
-document.addEventListener('pointerlockchange', () => ui(!document.pointerLockElement));
+// RIXXS fix: the portfolio overlay (template.html) sets window.__rixxsPanelOpen before it
+// exits pointer lock to open a discovery panel. That lock loss is intentional — it must NOT
+// be treated as Esc/pause, or the menu opens underneath every panel. Real lock losses
+// (Esc, Alt-Tab, the corner button flow) never set the flag, so pause still works as before.
+document.addEventListener('pointerlockchange', () => { if (window.__rixxsPanelOpen) return; ui(!document.pointerLockElement); });
 
 // draw the first frame and wait for the GPU to finish it (pipelines get compiled on first use) before the reveal
 lookAt(...POSES[0]);
