@@ -31,7 +31,7 @@ Coordinates are world metres `[x, y, z]` from the overlay's `POIS` array in `sou
 | 4 | Sunken Ship — artifact III | (66, -24, 16) | Project 3 |
 | 5 | **The Observatory** (column ring + big arch, NE flats) | (48, -36, 70) | **Skills & Technologies** (moved here from the Sponge Garden) |
 | 6 | Purple Grotto | (6, -31, 84) | Interests & Personality |
-| 7 | Signal Tower (new spire by the surface pillar) | (10, -38, -98) | Contact |
+| 7 | **Signal Tower** (freestanding tiered beacon tower on a ruined plaza, E of the old spire) | (35, -41, -94) | Contact |
 | 8 | Hidden Arch (west grotto arch) | (-40, -41, 44) | Secret / easter egg |
 | 9 | Sponge Garden (sponge canyon) | (-60, -31, 8) | Field Notes (lore) — kept as its own discovery after Skills moved out |
 | 10 | **Whale Ribcage** (6 half-buried ribs + spine ridge, SE flats) | (67, -37, -58) | Field Notes (lore) |
@@ -179,6 +179,37 @@ All architecture uses a **new material 6 ("cut stone")** in `shaders.js`: the fl
 - FLY clearance for all 81 (bounding-sphere for boxes/beams, axis-segment distance for columns): worst is the gate lintel at **+1.48 m** (conservative sphere; the spline actually passes ~8 m under its underside through the opening) and the gate approach step at +1.49 m; gate columns +3.18/+4.02 m; temple platform +7.89 m; everything else ≥ +3 m.
 - `node --check` passes `world.js`, `main.js`, `shaders.js` and both script blocks extracted from the final built `index.html` (readable and minified). Built HUD still reads **"Discovered 0 / 15"**; `__rixxsPanelOpen` present 4×.
 - Build: **129.6 kB minified** (49.7 kB gzipped), **132,848 bytes** on disk, git blob SHA **`7f308f8ed1a38957f13e5ff1098f5bb4f1e5a2de`**. NOTE: repo `RXSofc/OCEANNN`'s `index.html` must be updated with this build for the live Pages site to change.
+
+## Changelog — Signal Tower rebuilt from scratch + temporary coordinate readout (2026-12-03)
+
+"Bedah satu persatu" #1. Ariiq stood at the Signal Tower marker and saw only kelp and vent bubbles — *"tower-nya mana??"* The old design (mesa spire at (10,-98) + a 3.4 m housing on top) was removed entirely and replaced with a freestanding Atlantean beacon tower on its own plaza, per his reference image (tiered stone tower, glowing cyan crystal, vertical light beam, ruined plaza).
+
+### Site survey (JS port of the `W_DENS` density field + source audit)
+
+- The old Contact anchor (10,-38,-98) sat **inside** the rock spire (floor at that point is the spire top, y -4.95). The mesa-top cap from the architecture build spanned y -5.6..+1.2 — ~33 m above a swimmer at the basin floor, 3.4 m wide, inside the giant kelp zone `KELPZ [0,-86,46]` — invisible in practice.
+- The basin floor is **-41.6..-44.9**, not -38. The spire's top plateau is only ~15×10 m (a real tower there would breach the surface), and the shelf between the spire and the (6,-88) mound is a bumpy apron (relief ≥ 4.75 m over 9×9 m) — unusable as a plinth. **Decision: freestanding on the flat deep floor at (35,-94)** — `gy = -44.80`, relief 1.2 m over the footprint, 25 m east of the spire (which stays as a backdrop hill; the sightline from viewpoint 4 passes 21.5 m clear of it).
+- Constraints mapped: basin manta ellipse (centre (0,-80), y -14 ± 2.5, half-span 5.2 m) sweeps directly over the site; fish school (8,-30,-70) passes 19+ m away; vents (6,-90), (8,-84), (9,-37,-92) are 26+ m away, so no bubbles cross the plaza (none moved).
+
+### The build (all heights relative to TF = gy(35,-94) = -44.80)
+
+- **Stage clearing**: NOKELP circles `[35,-94,17]` (plaza) + `[24,-79,7]`, `[17,-71,6.5]` (NE approach lane from viewpoint 4, continuous with the existing [9,-66,9] / [8,-76,8] circles), plus one-line guards keeping scattered rocks and floor chunks off the plaza (r 13 / 12.5). Framing kelp at the plaza edge is untouched.
+- **Plinth**: 3 BOX tiers 15×15 → 11.5×11.5 → 8.6×8.6 m, 1.3 m each (tops TF+1.3/+2.6/+3.9), with 4 corner mini-columns (⌀ 0.8, heights 2.8/2.8/1.5/2.1 — two snapped) on the first tier.
+- **Shaft**: 3 COLUMN tiers (⌀ 3.1 × 5.6 m, ⌀ 2.55 × 5.4 m, ⌀ 2.0 × 5.25 m) separated by BOX collar rings (5.6 / 4.9 / 4.2 m wide).
+- **Beacon chamber** (TF+23.0..+25.9): floor slab 5.2 m, 4 corner columns ⌀ 0.62, crown slab 4.6 m — **tower top TF+26.5 = y -18.30, total height 26.5 m**. Inside: a coral crystal cluster (mat 5, main sc 2.2 + satellites 1.1/1.0, centre y ≈ **-20.50**) with 36 cyan halo/core glints.
+- **Light beam**: two staggered spirals + core dots of cyan glints from the crystal (y -19.6) up to **y -1.4**, just under the surface — visible from across the basin.
+- **Ruined plaza**: 4 broken columns (3.4–6.4 m) S/E/W of the tower, 1 fallen column, 2 BEAM stair fragments from the south, 6 cut-stone rubble slabs — all clear of the NW approach lane. A swim-height cyan `trailH` runs from the viewpoint-4 area (14,-68) to the plaza edge (27,-85).
+- **Manta safety**: a full `vsManta` simulation (incl. wing bank) gives clearance ≥ 4.4 m (shaft), 1.07 m (chamber), 0.47 m (crown slab) — but 0 m for anything above the crown, so there is deliberately **no finial**: the tower tops out at the crown slab. FLY spline clearance: **21.6 m**.
+- **POI**: Contact anchor moved to the tower base, `[35, -41, -94]`, r 15. Old mesa-top housing, mini column, base beacon stone and its glints are **removed** (0 architecture instances remain at the old site; world total 119 = 81 + 40 new − 2 removed).
+
+### Verification (geometric only — no WebGPU screenshot is possible in the VM)
+
+A harness ran the **real** `buildTerrain` + `makeWorld` on a JS-ported density grid: `gy(35,-94) = -44.80` confirmed; census found exactly the **40 designed instances** (22 BOX / 16 COLUMN / 2 BEAM) at their designed positions/scales; 70 glints above the chamber with the beam topping at y -1.40; crystal props present in the packed prop stores. Projection (overlay math, TANH 0.6): from a seabed+3 m camera the tower top sits at **+30° elevation at 40 m** and **+39° at 26 m**, with the approach corridor kelp-free by construction. `node --check` passes, both built script blocks parse, HUD still reads `/ 15`, the pause-fix flag is intact (×4), HTTP 200. **Built `index.html`: 135,259 bytes, git blob SHA `2f6d46117da633233d1fdf5ee770484838213e4b`** (not pushed — awaiting Ariiq's approval).
+
+### TEMP-COORDS — temporary coordinate readout (same build)
+
+A small glass pill at the **bottom-right** shows the live camera position (`X 12.3 · Y -34.5 · Z -98.0`, 1 decimal) so Ariiq can point at exact locations in screenshots. It reads `window.__rixxsCam` in the overlay's existing loop (updated before the panel early-return, so it stays live with a panel open), is `pointer-events: none`, and touches neither the pause fix nor discovery logic. **It is temporary**: to remove it, search `source/template.html` for `TEMP-COORDS` and delete the CSS block, the `#rxcoords` element, and the marked JS lines, then rebuild.
+
+**Shared coordinates from now on**: plaza centre **(35, -94)**, floor **y -44.8**, tower top **y -18.3**, crystal centre **(35, -20.5, -94)**, Contact POI anchor **(35, -41, -94)**.
 
 ## Controls
 
