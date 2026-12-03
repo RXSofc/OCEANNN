@@ -77,6 +77,51 @@ Everything below was added with the engine's own systems only (`MESAS` / `ARCHES
 
 Build after this fix: **121.7 kB minified** (46.9 kB gzipped) / 189.0 kB readable.
 
+## Changelog — halo ring removed, Sunken Temple complex, ocean expansion (2026-12-03)
+
+Ariiq confirmed the pause fix ("semua dah normal"), but a fresh-start screenshot showed a tall rock stack (~15 m) standing in the spawn→fluke sightline, partially hiding the fluke. He also sent 4 classical sunken-ruins reference images (grand staircase, winged statue, colonnade, Poseidon gate) to add to the ocean, and then asked for the ocean to be expanded further and made as beautiful as possible.
+
+### The big rock — identified geometrically, ring removed
+
+The spawn camera (POSES[0]: (10, ~-42.2, 7) → target (-9, -31, -10), TANH 0.6, 16:9) was reconstructed from `main.js` and every primitive near the view was projected into NDC space (checked at camera y -40.7 / -42.2 / -43.7 — conclusion identical):
+
+| Object | Screen footprint (NDC) | Distance |
+|---|---|---|
+| Whale fluke (original) | x [-0.52, 0.11], y up to 0.22 | 18.7–27.6 m |
+| **Halo ring (added last build)** | **x [-0.70, 0.10], y [-1.97, 1.44]** | **11.0–48.0 m** |
+| Processional pillars (kept) | tops ≤ y 0.07, each ≤ ~2.4 m tall | 5–17 m, flanking |
+| About tablet (kept) | 0.16 × 0.23 NDC | 25–29 m |
+
+The halo ring covered essentially the fluke's entire screen footprint and its near arc stood ~11 m from the camera — **in front of** the fluke. That near arc (a noise-displaced torus limb rising from the seabed to y ≈ -10, dressed with scatter sponges because it is density-field terrain) is the stack in the screenshot. **The ring ARCHES entry is deleted.** Post-removal, the spawn→fluke sightline contains no RIXXS-added primitive taller than ~2.4 m (processional pillars; the tablet is ~2 m; the gold glint arc is weightless points at the fluke's base). The pre-existing canyon-wall mesas at the frame edges are original terrain, unchanged. The fluke itself was not touched.
+
+### Sunken Temple complex (from the reference images) — Ancient Ruins zone, no new POI
+
+On the canyon floor ~28 m south of the About POI, inside the canyon CLEARS corridor (verified flat; nearest primitive 19 m from the spawn→fluke sightline axis; FLY clearance ≥ 13.6 m). The engine has no column/staircase/statue/trident geometry — approximations are labelled as such in the code:
+
+- **Temple Staircase** (refs 1+3): 7 wide flattened-chunk slabs (sc 3.6, ts 0.22) ascending 0.55 m each from (-10.5, -40.5) southward to a raised platform slab (sc 5.6) at (-10.5, -50.5); balustrade rows of small blocks along both edges (two knocked missing); a fallen column (chunk rolled ~70°) lying diagonally across the lower steps; gold glints along the steps; coral/sponge dressing at the sides.
+- **Colonnade** (ref 3): 5 point-mesa columns at x -16.5, z -19/-24/-29/-34/-39, tops -32.5/-33/**-39.5 (snapped)**/-32/-33.5 (~9–12 m tall), lining the approach path, coral at each base. Two more standing broken columns (tops -34.5 / -37.5) flank the platform.
+- **Fallen Guardian** (ref 2): a 3-slab pedestal at (-3.2, -48) standing **empty**, its statue — a pale (mat 2) slab — toppled and broken in front of it, with gold glints. (Deliberate choice: the engine's blobby chunks cannot read as a winged figure; a fallen statue before its own pedestal reads honestly as a ruin.)
+- **Poseidon Gate** (ref 4): on the grotto approach path at (0, 50) — 2 point-mesa pillars (x ±5.8, r 1.6, top -34.5), capital slabs, and a flat lintel slab (sc 6.5, ts 0.3) across the tops, with a crest of 12 gold glints (centre pair raised) in place of the trident. The reference's ajar doors were omitted so the swim-through stays clear. **Opening ≈ 8.4 m wide × ~8.8 m tall**; the FLY spline threads it with ≥ 1.5 m lateral clearance to the pillars (bounding), ≥ 3.9 m under the lintel (box model), and the two low approach steps clear it by ≥ 1.24 m (box model at floor -42.2; ≥ 3.0 m at floor -44).
+
+### Ocean expansion — filling the empty regions (discoveries 12 → 14)
+
+Emptiest sectors from the world data: far NE past the Observatory, west flats past the Sponge Garden, deep south past the Signal Tower, far east past the Treasure.
+
+- **Jellyfish Drift — POI #13** (95, -25, 105), field-notes panel. The engine has **no jellyfish system**: approximated with 16 tube sponges (mesh 9) flipped bell-down with a gentle bob (the floating-boulder bob), strung in a river arc (78,-23,92)→(112,-28,118), wrapped in 90 cyan glint plankton + a glint halo at the anchor bell.
+- **Rainbow Reef — POI #14** (-88, -30, 28), field-notes panel: a dense multi-material coral slope on the west flats — 3 overlapping sponge/coral gardens (320+170+170 targeted instances), a ZS weight zone, a leaf-cluster hotspot, a hand-laid ring of 14 coral solids + centrepiece in every coral mesh/material, mixed gold/cyan/magenta glints, and a 300-fish school circling it.
+- **Vent Field** (deep south, dressing): 4 dark chimney point-mesas at (20,-125) top -31, (35,-117) top -34, (28,-136) top -29.5, (12,-116) top -36, each with a bubble vent plume (VENTS), a rising column of warm gold glints, and dark rubble at the base.
+- **Magenta Meadows**: 3 new MAGENTA ground-cover patches on the main routes — (32,16,r10) spawn→ship, (70,-36,r9) ship→ribcage, (-4,-27,r8) ruins→temple.
+- **Kelp Grove**: a new KELPZ zone (115,-15,r16, dens 0.9) on the far-east flats + a manta circling it (radius 18, y -22).
+- **Glint Trails**: sparse low breadcrumb glints — two lines offset ±4.5 m flanking the spawn→fluke approach (never across the sightline), ruins→colonnade→staircase, and ship bow→Sunken Treasure extending the debris story.
+- **Arch Garden**: 3 natural arches in the far south-west canyon — (-75,-41,-55) major 7, (-88,-42,-68) major 6, (-63,-40,-74) major 8 — a scenic swim-through with glints; FLY clearance ≥ 11.5 m.
+- **Density pass**: +5 sponge/coral gardens in the emptiest sectors ((30,-115), (100,40), (-100,-40), (110,100), (-20,130) — 120–140 targeted instances each).
+
+**Instance deltas (auditable):** hand-placed solids/props +~100 (temple 42, gate 7, jelly bells 16, rainbow ring 15, vent rubble 20); glints +~277; MESAS +13 entries (5 colonnade + 2 platform + 2 gate + 4 chimneys); ARCHES -1 ring / +3 garden (11 → 13); MAGENTA patches 15 → 18; gardens 18 → 26 (+~1,840 targeted scatter instances); fish schools 13 → 14 (+300 fish); mantas 7 → 8; bubble vents +4 (~+500 bubbles); KELPZ zones 14 → 15. All within the same order of magnitude as before — no new shaders, no new systems, everything rides the existing instancing.
+
+**Verification:** FLY spline re-sampled (4,000 points, Catmull-Rom replica of `main.js flyRaw()`): temple ≥ 13.6 m, arch garden ≥ 11.5 m, vents ≥ 39.6 m, jelly bells ≥ 59.7 m, rainbow cluster ≥ 19.5 m, gate = designed fly-through (see above). Discovery total in the built HUD: **"Discovered 0 / 14"** (the count follows `POIS.length` automatically; both new POIs use the existing `lore` panel mechanism with placeholder field-notes text — no invented personal facts).
+
+Build after this change: **126.4 kB minified** (48.5 kB gzipped).
+
 ## Controls
 
 Unchanged from Abyssal Garden: **WASD** swim, **mouse** look, **Q / E** down / up, **Shift** faster, **1–6** viewpoints, **Esc** menu, **M** mute, **H** stats. Touch: hold to swim, slide to steer, second finger faster — plus a tap **Inspect** button on the discovery prompt. **E** (or tap) at a discovery prompt opens its panel.
@@ -90,7 +135,7 @@ npm run build            # minified single-file ../index.html
 npm run build:readable   # unminified ../index.html, for debugging
 ```
 
-Verified build sizes: unmodified upstream — 97.2 kB minified / 154.7 kB readable. RIXXS — **111.0 kB minified** (43.8 kB gzipped) / **169.7 kB readable**; after the GlassMorphism restyle — **113.3 kB minified** (43.7 kB gzipped); after the ocean expansion (12 discoveries) — **117.0 kB minified** (45.0 kB gzipped) / **179.6 kB readable**; after the pause-bug fix + POI artifacts — **121.7 kB minified** (46.9 kB gzipped) / **189.0 kB readable**.
+Verified build sizes: unmodified upstream — 97.2 kB minified / 154.7 kB readable. RIXXS — **111.0 kB minified** (43.8 kB gzipped) / **169.7 kB readable**; after the GlassMorphism restyle — **113.3 kB minified** (43.7 kB gzipped); after the ocean expansion (12 discoveries) — **117.0 kB minified** (45.0 kB gzipped) / **179.6 kB readable**; after the pause-bug fix + POI artifacts — **121.7 kB minified** (46.9 kB gzipped) / **189.0 kB readable**; after the temple complex + ocean expansion (14 discoveries) — **126.4 kB minified** (48.5 kB gzipped) / **201.7 kB readable**.
 
 ## Deploy (GitHub Pages)
 

@@ -282,7 +282,7 @@ button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
 <script>
 /*SCRIPT*/
 </script>
-<div id=rxhud><span id=rxbrand>RIXXS</span><span id=rxcount>✦ Discovered 0 / 12</span><span id=rxhint></span></div>
+<div id=rxhud><span id=rxbrand>RIXXS</span><span id=rxcount>✦ Discovered 0 / 14</span><span id=rxhint></span></div>
 <div id=rxmarkers></div>
 <div id=rxprompt><b id=rxpt></b><span id=rxps></span><button id=rxbtn type=button>Inspect</button></div>
 <div id=rxpanel hidden><div id=rxcard><div id=rxbody></div><button id=rxclose type=button>Close — back to the ocean</button></div></div>
@@ -362,6 +362,20 @@ const PORTFOLIO = {
         "[Coming soon: this is where a downloadable CV / résumé will live — the portfolio's buried treasure.]"
       ]
     },
+    "jellyfish": {
+      title: "Jellyfish Drift — Field Notes",
+      text: [
+        "[Field notes — replace this placeholder. Far past the Observatory, a slow river of bells drifts through open water, trailing cyan plankton light.]",
+        "[Observation to fill in: what drifting, patience, or going with the current means in your own work.]"
+      ]
+    },
+    "rainbow": {
+      title: "Rainbow Reef — Field Notes",
+      text: [
+        "[Field notes — replace this placeholder. On the west flats past the sponge gardens, every colour of coral the ocean owns grows on one crowded slope.]",
+        "[Observation to fill in: your own note about colour, variety, or the things you collect.]"
+      ]
+    },
     "grotto-heart": {
       title: "Heart of the Grotto",
       text: [
@@ -385,7 +399,9 @@ const POIS = [
   { id: 'sponge',      label: 'Sponge Garden',  sub: 'Field Notes',            pos: [-60, -31, 8],   r: 16, sec: 'lore' },
   { id: 'ribcage',     label: 'Whale Ribcage',  sub: 'Field Notes',            pos: [67, -37, -58],  r: 14, sec: 'lore' },
   { id: 'treasure',    label: 'Sunken Treasure', sub: '???',                   pos: [88, -31, -28],  r: 13, sec: 'lore' },
-  { id: 'grotto-heart', label: 'Heart of the Grotto', sub: '???',              pos: [6, -34, 104],   r: 11, sec: 'lore' }
+  { id: 'grotto-heart', label: 'Heart of the Grotto', sub: '???',              pos: [6, -34, 104],   r: 11, sec: 'lore' },
+  { id: 'jellyfish',   label: 'Jellyfish Drift', sub: 'Field Notes',           pos: [95, -25, 105],  r: 16, sec: 'lore' },
+  { id: 'rainbow',     label: 'Rainbow Reef',   sub: 'Field Notes',            pos: [-88, -30, 28],  r: 15, sec: 'lore' }
 ];
 const TANH = 0.6; // matches TANH in src/main.js (vertical half-fov tangent)
 const $rx = (id) => document.getElementById(id);
