@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang=en>
+<head>
+<meta charset=utf-8>
+<title>RIXXS — Beneath the Surface</title>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<meta name=theme-color content=#03131c>
+<style>
+/* The class on <body> is the state of the page:
+   l = loading, m = menu, g = in the scene (g p while the mouse is captured), l e = failed to start */
+html { background: #03131c; }
+body {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%; margin: 0; overflow: hidden;
+  background: radial-gradient(#0b3a4d, #03131c 70%);
+  font: 700 clamp(13px, .7vw + .9vh, 36px)/1.4 system-ui, sans-serif; color: #e8fbff;
+  -webkit-user-select: none; user-select: none;
+}
+/* a phone held upright gets the whole page turned on its side, so the scene is always landscape */
+@media (orientation: portrait) and (pointer: coarse) {
+  body { width: 100dvh; height: 100dvw; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
+}
+
+/* the scene: blurred and dimmed behind the menu, comes into focus when you dive */
+canvas {
+  position: absolute; width: 100%; height: 100%; touch-action: none; cursor: crosshair;
+  transition: filter 1s, transform 1s, opacity 2s;
+}
+body:not(.g) canvas { filter: blur(1vmax) brightness(.5); transform: scale(1.06); }
+.l canvas { opacity: 0; }
+
+/* menu: the loading bar and the buttons share one grid cell, so nothing jumps when they swap */
+#m {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: min(2.2em, 6vmin);
+  padding: 1em 1em 4.5em; text-align: center; background: radial-gradient(#03131c00 30%, #03131ccc);
+  transition: opacity .5s, visibility .5s;
+}
+.g #m, .m #l, .l #g { opacity: 0; visibility: hidden; }
+h1 {
+  margin: 0; font: 900 4.4em/1 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase;
+  color: #0000; background: linear-gradient(#fff 25%, #7ff3ff 60%, #14a9c4);
+  -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 .06em .2em #000c);
+}
+p { margin: 0; }
+#a { display: grid; width: 27em; max-width: 100%; }
+#a > * { grid-area: 1/1; transition: opacity .8s, visibility .8s; }
+#s, #w, #q, #k, #h { font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
+#w { margin-top: 1.2em; color: #7ff3ff; text-wrap: balance; }
+
+/* loading bar: a glass trough with a glowing cyan fill */
+#p {
+  height: .5em; margin: .4em 0 1em; overflow: hidden; border-radius: 999px;
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .28);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 32px rgba(2, 24, 43, .35), 0 0 1.5em rgba(20, 169, 196, .45);
+}
+#b {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, rgba(20, 169, 196, .85), rgba(159, 246, 255, .95));
+  box-shadow: 0 0 1.2em rgba(25, 195, 214, .9), inset 0 1px 0 rgba(255, 255, 255, .5);
+  transform: scaleX(0); transform-origin: 0; will-change: transform;
+}
+.e #p { visibility: hidden; }
+.e #s { font-size: 1.1em; letter-spacing: 0; text-transform: none; }
+
+/* buttons: frosted glass pills */
+button, a {
+  display: flex; align-items: center; justify-content: center; gap: .6em; padding: .8em 1.4em;
+  border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px;
+  background: rgba(255, 255, 255, .14); color: #eafcff;
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 32px rgba(2, 24, 43, .35);
+  font: 800 1em/1.2 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; text-decoration: none;
+  text-shadow: 0 1px 6px rgba(2, 24, 43, .4); cursor: pointer; transition: transform .12s, filter .12s;
+}
+button:hover, a:hover { transform: translateY(-.12em); filter: brightness(1.15); }
+button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#g { display: grid; gap: min(1.2em, 3.5vmin); }
+#d {
+  padding: .9em; font-size: 1.3em; color: #fff;
+  background: linear-gradient(rgba(140, 235, 255, .38), rgba(25, 195, 214, .30));
+  border: 1px solid rgba(255, 255, 255, .42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 8px 32px rgba(2, 24, 43, .35), 0 0 2em rgba(25, 195, 214, .45);
+}
+
+/* menu footer: a single small glass credit line (the upstream GitHub / Ko-fi buttons were removed —
+   this is Ariiq's portfolio now; full MIT attribution lives in LICENSE and README-RIXXS.md) */
+#f {
+  position: absolute; left: 50%; bottom: 1.5em; transform: translateX(-50%); margin: 0; white-space: nowrap;
+  padding: .55em 1.3em; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(140, 225, 255, .08); color: rgba(234, 252, 255, .75);
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 8px 32px rgba(2, 24, 43, .25);
+  font-size: .68em; letter-spacing: .16em; text-transform: uppercase;
+}
+
+/* glass plates under the dive button: detail level, list of controls, touch hint */
+#q, #k, #h {
+  padding: 1em 1.6em; border-radius: 24px; color: #eafcff;
+  background: rgba(140, 225, 255, .10); border: 1px solid rgba(255, 255, 255, .28);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 32px rgba(2, 24, 43, .35);
+  text-shadow: 0 1px 6px rgba(2, 24, 43, .4);
+}
+
+/* detail level: a glass pill with three buttons in a row, the current one lit */
+#q { display: flex; align-items: center; gap: .4em; padding: .4em; border-radius: 999px; }
+#q span { flex: 1; color: #7ff3ff; }
+#q button { flex: 1.2; padding: .7em 0; background: none; box-shadow: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; color: #e8fbff; }
+#q button:hover { background: rgba(255, 255, 255, .18); }
+#q .on {
+  background: linear-gradient(rgba(159, 246, 255, .55), rgba(25, 195, 214, .45));
+  border-color: rgba(255, 255, 255, .35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4);
+  color: #03222d; text-shadow: none; pointer-events: none;
+}
+
+/* list of controls: two groups, key caps right-aligned against their labels */
+#k { display: flex; justify-content: center; gap: 2em; text-align: left; }
+#k p { display: grid; grid-template-columns: auto auto; align-content: start; align-items: center; gap: .55em .9em; }
+#k p + p { padding-left: 2em; border-left: 2px solid rgba(255, 255, 255, .25); }
+#k i { display: flex; justify-self: end; align-items: center; gap: .25em; font-style: normal; }
+#k b {
+  min-width: 1.1em; padding: .2em .5em; border-radius: .35em; background: #e8fbff;
+  box-shadow: inset 0 -.15em #0004; color: #03222d; text-align: center;
+}
+#h { display: none; }
+@media (pointer: coarse), (max-height: 30em) {
+  #k { display: none; }
+}
+@media (pointer: coarse) {
+  #h { display: block; }
+}
+
+/* in the scene: a small menu button (hidden while the mouse is captured, Esc does the same) and the stats line */
+#o {
+  position: absolute; top: .6em; right: .6em; display: none; padding: .3em .6em; border-radius: 999px;
+  background: rgba(140, 225, 255, .12); border: 1px solid rgba(255, 255, 255, .35);
+  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 32px rgba(2, 24, 43, .35);
+  font-size: 1.3em; color: #e8fbff; opacity: .9;
+}
+.g #o { display: flex; }
+.p #o { display: none; }
+#i {
+  position: absolute; top: 1em; left: 1.2em; margin: 0; font: .8em/1.6 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap; text-shadow: 0 1px 4px #000; pointer-events: none;
+}
+
+/* RIXXS — Beneath the Surface: branding, discovery HUD, markers, prompt and portfolio panels */
+#rxt {
+  margin: -0.6em 0 0; padding: .45em 1.3em; border-radius: 999px; font-size: 1.05em; letter-spacing: .34em;
+  text-transform: uppercase; color: #aef4ff; text-shadow: 0 2px 12px rgba(0, 0, 0, .55);
+  background: rgba(140, 225, 255, .10); border: 1px solid rgba(255, 255, 255, .25);
+  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 32px rgba(2, 24, 43, .3);
+}
+#rxw {
+  max-width: 27em; padding: .8em 1.2em; border-radius: 20px; color: #eafcff; font-size: .85em;
+  letter-spacing: .06em; text-wrap: balance; text-shadow: 0 1px 6px rgba(2, 24, 43, .4);
+  background: rgba(140, 225, 255, .10); border: 1px solid rgba(255, 255, 255, .28);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 32px rgba(2, 24, 43, .35);
+}
+#rxhud {
+  position: absolute; left: .7em; bottom: .7em; z-index: 5; display: none; align-items: center; gap: .8em;
+  padding: .45em .9em; border-radius: 999px; color: #eafcff;
+  background: rgba(140, 225, 255, .10); border: 1px solid rgba(255, 255, 255, .28);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 32px rgba(2, 24, 43, .35);
+  font-size: .78em; letter-spacing: .08em; text-shadow: 0 1px 6px rgba(2, 24, 43, .45); pointer-events: none;
+}
+.g #rxhud { display: flex; }
+#rxbrand { font-weight: 900; letter-spacing: .3em; color: #7ff3ff; }
+#rxhint { opacity: .75; font-size: .92em; }
+#rxmarkers { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; display: none; }
+.g #rxmarkers { display: block; }
+.rxm {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -130%); text-align: center; white-space: nowrap;
+  padding: .4em .85em; border-radius: 999px;
+  background: rgba(140, 225, 255, .10); border: 1px solid rgba(255, 255, 255, .25);
+  -webkit-backdrop-filter: blur(12px) saturate(150%); backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 32px rgba(2, 24, 43, .3);
+  font-size: .62em; letter-spacing: .1em; text-transform: uppercase; color: #eafcff; text-shadow: 0 1px 6px rgba(2, 24, 43, .6), 0 0 14px rgba(20, 169, 196, .6);
+}
+.rxm i { display: block; width: .65em; height: .65em; margin: 0 auto .3em; border-radius: 50%; background: #ffe98a; box-shadow: 0 0 1em #ffe98a, 0 0 .3em #fff; font-style: normal; }
+.rxm.done { opacity: .55; }
+.rxm.done i { background: #7ff3ff; box-shadow: 0 0 .8em #7ff3ff; }
+#rxprompt {
+  position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); z-index: 6; display: none;
+  justify-items: center; gap: .35em; padding: .8em 1.4em; border-radius: 24px; text-align: center; color: #eafcff;
+  background: rgba(140, 225, 255, .12); border: 1px solid rgba(255, 255, 255, .3);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 32px rgba(2, 24, 43, .4);
+  text-shadow: 0 1px 6px rgba(2, 24, 43, .5);
+}
+#rxprompt.show { display: grid; }
+#rxprompt b { color: #ffe98a; letter-spacing: .1em; text-transform: uppercase; font-size: .95em; }
+#rxprompt span { font-size: .8em; opacity: .9; }
+#rxbtn {
+  display: none; padding: .55em 1.2em; font-size: .85em; color: #241a02; text-shadow: none;
+  background: linear-gradient(rgba(255, 233, 138, .55), rgba(245, 185, 66, .4));
+  border: 1px solid rgba(255, 255, 255, .42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 8px 32px rgba(2, 24, 43, .3);
+}
+@media (pointer: coarse) { #rxbtn { display: flex; } }
+#rxpanel {
+  position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+  padding: 1em; background: rgba(2, 20, 31, .38);
+}
+#rxpanel[hidden] { display: none; }
+#rxcard {
+  width: 34em; max-width: 100%; max-height: 86%; overflow: auto; padding: 1.4em 1.6em; border-radius: 24px;
+  /* glass over a subtle darkening layer, so text stays readable over bright parts of the scene */
+  background: linear-gradient(160deg, rgba(4, 40, 64, .38), rgba(4, 40, 64, .30)), rgba(140, 225, 255, .10);
+  border: 1px solid rgba(255, 255, 255, .28);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 32px rgba(2, 24, 43, .35), 0 1em 3em rgba(0, 0, 0, .35);
+  color: #eafcff; text-shadow: 0 1px 6px rgba(2, 24, 43, .35);
+  font-size: .82em; font-weight: 500; line-height: 1.55; text-align: left;
+}
+#rxcard h2 { margin: 0 0 .1em; font-size: 1.5em; letter-spacing: .04em; color: #fff; }
+#rxcard h3 { margin: 1em 0 .3em; font-size: .95em; letter-spacing: .14em; text-transform: uppercase; color: #7ff3ff; }
+#rxcard p { margin: .35em 0; }
+#rxcard .rxsub { color: #7ff3ff; letter-spacing: .18em; text-transform: uppercase; font-size: .85em; }
+#rxcard .rxdim { opacity: .65; font-style: italic; }
+#rxcard ul { margin: .3em 0 .3em 1.2em; padding: 0; }
+#rxcard a { display: inline; padding: 0; background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: #8be9ff; font: inherit; letter-spacing: 0; text-transform: none; text-decoration: underline; }
+#rxcard .rxchips span {
+  display: inline-block; margin: 0 .4em .4em 0; padding: .15em .7em; border-radius: 999px; font-size: .9em;
+  background: rgba(255, 255, 255, .10); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25), inset 0 1px 0 rgba(255, 255, 255, .25);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+#rxclose {
+  margin-top: 1.2em; padding: .6em 1.4em; font-size: .9em; color: #fff;
+  background: linear-gradient(rgba(140, 235, 255, .38), rgba(25, 195, 214, .30));
+  border: 1px solid rgba(255, 255, 255, .42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 8px 32px rgba(2, 24, 43, .35);
+}
+
+/* no backdrop-filter (older Safari / browsers): fall back to a more opaque deep-sea fill,
+   so glass panels never turn unreadably transparent */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #q, #k, #h, #rxt, #rxw, #rxhud, #rxprompt, .rxm, #o, #f { background: rgba(8, 50, 80, .82); }
+  #rxcard { background: rgba(8, 50, 80, .88); }
+  #d, #rxclose { background: linear-gradient(rgba(25, 140, 175, .92), rgba(10, 95, 130, .92)); }
+  #rxbtn { background: linear-gradient(rgba(214, 164, 32, .92), rgba(178, 124, 16, .92)); }
+}
+</style>
+</head>
+<body class=l>
+<canvas id=c></canvas>
+<div id=m>
+  <h1>RIXXS</h1>
+  <p id=rxt>— Beneath the Surface —</p>
+  <div id=a>
+    <div id=l><div id=p><i id=b></i></div><p id=s>Diving…</p><p id=w hidden>Use Google Chrome for optimal experience</p></div>
+    <div id=g>
+      <p id=rxw>Welcome beneath the surface. An ocean of projects, ideas, and discoveries.</p>
+      <button id=d>Dive in</button>
+      <p id=q><span>Detail</span><button>Low</button><button>Medium</button><button>High</button></p>
+      <div id=k>
+        <p>
+          <i><b>W</b><b>A</b><b>S</b><b>D</b></i>Swim
+          <i><b>Q</b><b>E</b></i>Down / up
+          <i><b>Shift</b></i>Faster
+          <i><b>1</b>–<b>6</b></i>Viewpoints
+        </p>
+        <p>
+          <i><b>Esc</b></i>Menu
+          <i><b>E</b></i>Inspect discovery
+          <i><b>M</b></i>Mute
+          <i><b>H</b></i>Stats
+        </p>
+      </div>
+      <p id=h>Hold to swim forward · slide to steer · second finger to go faster</p>
+    </div>
+  </div>
+  <p id=f>Engine · Abyssal Garden (MIT)</p>
+</div>
+<button id=o aria-label=Menu>≡</button>
+<pre id=i></pre>
+<script>
+/*SCRIPT*/
+</script>
+<div id=rxhud><span id=rxbrand>RIXXS</span><span id=rxcount>✦ Discovered 0 / 12</span><span id=rxhint></span></div>
+<div id=rxmarkers></div>
+<div id=rxprompt><b id=rxpt></b><span id=rxps></span><button id=rxbtn type=button>Inspect</button></div>
+<div id=rxpanel hidden><div id=rxcard><div id=rxbody></div><button id=rxclose type=button>Close — back to the ocean</button></div></div>
+<script>
+// ============================================================================
+// RIXXS — Beneath the Surface: portfolio discovery overlay.
+// This script is NOT part of the Abyssal Garden engine. It only reads the
+// camera state the engine publishes on window.__rixxsCam (see src/main.js)
+// and drives the HTML HUD / prompt / panels above. To edit the portfolio
+// content, edit the PORTFOLIO object below — it mirrors
+// assets/js/data/portfolio-data.js in the Three.js (WebGL fallback) build.
+// ============================================================================
+'use strict';
+// ---- EDIT YOUR PORTFOLIO CONTENT HERE (placeholders — no invented facts) ----
+const PORTFOLIO = {
+  owner: {
+    name: "[Your Name]",
+    nickname: "RIXXS",
+    tagline: "An ocean of projects, ideas, and discoveries.",
+    statement: "[A short personal statement — replace this placeholder.]"
+  },
+  about: {
+    title: "About Me",
+    intro: "[Short personal introduction — replace this placeholder.]",
+    background: "[Your background — replace this placeholder.]",
+    personality: "[How you would describe your personality — replace this placeholder.]",
+    currentFocus: "[What you are focused on right now — replace this placeholder.]"
+  },
+  projects: [
+    { id: "project-01", title: "[Project One Name]", description: "[Project description — replace this placeholder.]", technologies: ["[Technology]"], status: "[Status]", repositoryUrl: "", demoUrl: "", image: "" },
+    { id: "project-02", title: "[Project Two Name]", description: "[Project description — replace this placeholder.]", technologies: ["[Technology]"], status: "[Status]", repositoryUrl: "", demoUrl: "", image: "" },
+    { id: "project-03", title: "[Project Three Name]", description: "[Project description — replace this placeholder.]", technologies: ["[Technology]"], status: "[Status]", repositoryUrl: "", demoUrl: "", image: "" }
+  ],
+  skills: [
+    { category: "Development", items: ["[Language / skill]"] },
+    { category: "Web", items: ["[Framework / skill]"] },
+    { category: "Tools", items: ["[Tool]"] },
+    { category: "Creative Coding", items: ["[Skill]"] },
+    { category: "Currently Learning", items: ["[Topic]"] }
+  ],
+  interests: [
+    "[Interest — replace this placeholder.]",
+    "[Hobby — replace this placeholder.]",
+    "[Creative activity — replace this placeholder.]",
+    "[Something you are currently exploring — replace this placeholder.]"
+  ],
+  contacts: [
+    { label: "Email", value: "", url: "" },
+    { label: "GitHub", value: "", url: "" },
+    { label: "LinkedIn", value: "", url: "" },
+    { label: "Other", value: "", url: "" }
+  ],
+  secret: {
+    title: "A Quiet Place",
+    text: "[Your secret / easter-egg message — replace this placeholder. You found the cave. That was the whole test: curiosity.]"
+  },
+  // Field-notes / lore discoveries (placeholders — replace with your own notes)
+  lore: {
+    sponge: {
+      title: "Sponge Garden — Field Notes",
+      text: [
+        "[Field notes — replace this placeholder. The barrel sponges here grow in dense, quiet rows along the canyon wall.]",
+        "[Observation to fill in: what you noticed, learned, or were working on while exploring this garden.]"
+      ]
+    },
+    ribcage: {
+      title: "Whale Ribcage — Field Notes",
+      text: [
+        "[Field notes — replace this placeholder. Six ribs of something enormous, half-buried in the south-eastern flats. Whatever it was, it has been resting here a long time.]",
+        "[Observation to fill in: your own note about scale, patience, or things that outlast us.]"
+      ]
+    },
+    treasure: {
+      title: "Sunken Treasure",
+      text: [
+        "[Placeholder — a chest from the wreck, spilled east of the bow and guarded by gold glints. Replace this text with the treasure's real story.]",
+        "[Coming soon: this is where a downloadable CV / résumé will live — the portfolio's buried treasure.]"
+      ]
+    },
+    "grotto-heart": {
+      title: "Heart of the Grotto",
+      text: [
+        "[Easter egg — replace this placeholder. Deep past the purple gardens, where the tunnel begins, the grotto keeps a heart of crystal and magenta light.]",
+        "[A secret message for whoever swims this far — yours to write.]"
+      ]
+    }
+  }
+};
+// ---- Discovery points, anchored at the engine's dressed viewpoints (keys 1-6)
+// and set pieces in src/world.js. pos = [x, y, z] in world metres, r = reach radius.
+const POIS = [
+  { id: 'about',       label: 'Ancient Ruins',  sub: 'About Me',               pos: [-9, -33, -10],  r: 15, sec: 'about' },
+  { id: 'project-01',  label: 'Sunken Ship',    sub: 'Project Artifact I',     pos: [52, -25, 0],    r: 13, sec: 'project', i: 0 },
+  { id: 'project-02',  label: 'Sunken Ship',    sub: 'Project Artifact II',    pos: [59, -20, 9],    r: 13, sec: 'project', i: 1 },
+  { id: 'project-03',  label: 'Sunken Ship',    sub: 'Project Artifact III',   pos: [66, -24, 16],   r: 13, sec: 'project', i: 2 },
+  { id: 'skills',      label: 'The Observatory', sub: 'Skills & Technologies', pos: [48, -36, 70],   r: 15, sec: 'skills' },
+  { id: 'interests',   label: 'Purple Grotto',  sub: 'Interests & Personality', pos: [6, -31, 84],   r: 14, sec: 'interests' },
+  { id: 'contact',     label: 'Signal Tower',   sub: 'Contact',                pos: [10, -38, -98],  r: 15, sec: 'contact' },
+  { id: 'secret',      label: 'Hidden Arch',    sub: '???',                    pos: [-40, -41, 44],  r: 13, sec: 'secret' },
+  { id: 'sponge',      label: 'Sponge Garden',  sub: 'Field Notes',            pos: [-60, -31, 8],   r: 16, sec: 'lore' },
+  { id: 'ribcage',     label: 'Whale Ribcage',  sub: 'Field Notes',            pos: [67, -37, -58],  r: 14, sec: 'lore' },
+  { id: 'treasure',    label: 'Sunken Treasure', sub: '???',                   pos: [88, -31, -28],  r: 13, sec: 'lore' },
+  { id: 'grotto-heart', label: 'Heart of the Grotto', sub: '???',              pos: [6, -34, 104],   r: 11, sec: 'lore' }
+];
+const TANH = 0.6; // matches TANH in src/main.js (vertical half-fov tangent)
+const $rx = (id) => document.getElementById(id);
+const hudCount = $rx('rxcount'), hudHint = $rx('rxhint'), promptEl = $rx('rxprompt'), promptTitle = $rx('rxpt'), promptSub = $rx('rxps');
+const panel = $rx('rxpanel'), panelBody = $rx('rxbody'), markersEl = $rx('rxmarkers');
+const isTouch = matchMedia('(pointer: coarse)').matches;
+const found = new Set();
+let nearPoi = null, openPoi = null;
+const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+for (const poi of POIS) { const mk = document.createElement('div'); mk.className = 'rxm'; mk.innerHTML = '<i></i>' + esc(poi.label); mk.style.display = 'none'; markersEl.appendChild(mk); poi.el = mk; }
+function updateCount() { hudCount.textContent = '✦ Discovered ' + found.size + ' / ' + POIS.length; }
+function sectionHTML(poi) {
+  const P = PORTFOLIO;
+  const head = (t) => '<p class=rxsub>' + esc(poi.sub) + '</p><h2>' + esc(t) + '</h2>';
+  const field = (t, v) => '<h3>' + esc(t) + '</h3><p>' + esc(v) + '</p>';
+  if (poi.sec === 'about') return head(P.about.title) + '<p><b>' + esc(P.owner.nickname) + '</b> — ' + esc(P.owner.name) + '</p><p><i>' + esc(P.owner.tagline) + '</i></p><p>' + esc(P.owner.statement) + '</p>' + field('Introduction', P.about.intro) + field('Background', P.about.background) + field('Personality', P.about.personality) + field('Current focus', P.about.currentFocus);
+  if (poi.sec === 'project') {
+    const pr = P.projects[poi.i];
+    let links = '';
+    if (pr.repositoryUrl) links += '<p><a href="' + esc(pr.repositoryUrl) + '" target="_blank" rel="noopener">Repository</a></p>';
+    if (pr.demoUrl) links += '<p><a href="' + esc(pr.demoUrl) + '" target="_blank" rel="noopener">Live demo</a></p>';
+    if (!links) links = '<p class=rxdim>Repository / demo links not filled in yet.</p>';
+    return head(pr.title) + '<p>' + esc(pr.description) + '</p>' + field('Status', pr.status) + '<h3>Technologies</h3><p class=rxchips>' + pr.technologies.map((t) => '<span>' + esc(t) + '</span>').join('') + '</p>' + links;
+  }
+  if (poi.sec === 'skills') return head('Skills & Technologies') + P.skills.map((s) => '<h3>' + esc(s.category) + '</h3><p class=rxchips>' + s.items.map((t) => '<span>' + esc(t) + '</span>').join('') + '</p>').join('');
+  if (poi.sec === 'interests') return head('Interests & Personality') + '<ul>' + P.interests.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+  if (poi.sec === 'contact') return head('Contact — Send a Signal') + P.contacts.map((c) => '<p><b>' + esc(c.label) + ':</b> ' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.value || c.url) + '</a>' : (c.value ? esc(c.value) : '<span class=rxdim>not filled in yet</span>')) + '</p>').join('');
+  if (poi.sec === 'lore') { const L = P.lore[poi.id]; return head(L.title) + L.text.map((t) => '<p>' + esc(t) + '</p>').join(''); }
+  return head(P.secret.title) + '<p>' + esc(P.secret.text) + '</p>';
+}
+function openPanel(poi) {
+  openPoi = poi;
+  panelBody.innerHTML = sectionHTML(poi);
+  panel.hidden = false;
+  if (!found.has(poi.id)) { found.add(poi.id); poi.el.classList.add('done'); updateCount(); }
+  promptEl.classList.remove('show');
+  if (!isTouch && document.pointerLockElement) document.exitPointerLock();
+}
+function closePanel() {
+  if (!openPoi) return;
+  openPoi = null;
+  panel.hidden = true;
+  if (!isTouch && document.body.className === 'm') $rx('d').click();
+}
+$rx('rxclose').addEventListener('click', closePanel);
+panel.addEventListener('click', (e) => { if (e.target === panel) closePanel(); });
+$rx('rxbtn').addEventListener('click', () => { if (nearPoi) openPanel(nearPoi); });
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' && !e.repeat) {
+    if (openPoi) { e.stopPropagation(); e.preventDefault(); closePanel(); }
+    else if (nearPoi && document.body.classList.contains('g')) { e.stopPropagation(); e.preventDefault(); openPanel(nearPoi); }
+  } else if (e.code === 'Escape' && openPoi) { e.stopPropagation(); closePanel(); }
+}, true);
+const ARROWS = ['⬆', '⬈', '➡', '⬊', '⬇', '⬋', '⬅', '⬉'];
+function loop() {
+  requestAnimationFrame(loop);
+  const C = window.__rixxsCam;
+  if (!C || openPoi) { if (openPoi) promptEl.classList.remove('show'); return; }
+  const cp = Math.cos(C.pitch), sp = Math.sin(C.pitch), sy = Math.sin(C.yaw), cyw = Math.cos(C.yaw);
+  const fx = cp * sy, fy = sp, fz = -cp * cyw, rxv = cyw, rzv = sy;
+  const ux = -rzv * sp, uy = rzv * fx - rxv * fz, uz = rxv * sp;
+  let best = null, bestD = 1e9, near = null, nearD = 1e9;
+  for (const poi of POIS) {
+    const dx = poi.pos[0] - C.x, dy = poi.pos[1] - C.y, dz = poi.pos[2] - C.z;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (!found.has(poi.id) && d < nearD) { nearD = d; near = poi; }
+    if (d <= poi.r && d < bestD) { bestD = d; best = poi; }
+    const el = poi.el, w = dx * fx + dy * fy + dz * fz;
+    if (w < 1 || d > 85) { el.style.display = 'none'; continue; }
+    const nx = (dx * rxv + dz * rzv) / (w * TANH * C.aspect), ny = (dx * ux + dy * uy + dz * uz) / (w * TANH);
+    if (nx < -1.05 || nx > 1.05 || ny < -1.05 || ny > 1.05) { el.style.display = 'none'; continue; }
+    el.style.display = 'block';
+    el.style.left = ((nx * 0.5 + 0.5) * 100).toFixed(2) + '%';
+    el.style.top = ((0.5 - ny * 0.5) * 100).toFixed(2) + '%';
+    el.style.opacity = d > 60 ? '0.45' : '0.95';
+  }
+  nearPoi = best;
+  if (best) {
+    promptTitle.textContent = best.label + ' — ' + best.sub;
+    promptSub.textContent = (found.has(best.id) ? 'Discovered ✦ ' : '') + (isTouch ? 'Tap Inspect to open' : 'Press E to inspect') + ' · ' + bestD.toFixed(0) + ' m';
+    promptEl.classList.add('show');
+  } else promptEl.classList.remove('show');
+  if (near) {
+    const dx = near.pos[0] - C.x, dz = near.pos[2] - C.z;
+    const bearing = Math.atan2(dx * cyw + dz * sy, dx * sy - dz * cyw);
+    const ai = ((Math.round(bearing / (Math.PI / 4)) % 8) + 8) % 8;
+    hudHint.textContent = 'Nearest: ' + near.label + ' · ' + nearD.toFixed(0) + ' m ' + ARROWS[ai];
+  } else hudHint.textContent = 'All discoveries found ✦';
+}
+updateCount();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
