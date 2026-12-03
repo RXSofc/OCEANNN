@@ -145,6 +145,41 @@ Mesh 9 is `meshTubes()` (world.js): **a cluster of NINE leaning tubes in a singl
 
 Build after this change: **128.0 kB minified** (49.0 kB gzipped), 131,144 bytes on disk. NOTE: repo `RXSofc/OCEANNN`'s `index.html` must be updated with this build for the live Pages site to change (blob SHA of the new file is in the delivery report).
 
+## Changelog — real architecture: BOX / COLUMN / BEAM meshes (2026-12-03)
+
+Ariiq playtested the live build again: *"bangunan yang lainnya masih gak ada — yang benar-benar ada cuman wreckship doang"* (the other buildings still aren't there — only the shipwreck really exists). He was right, and the audit found why — it was **not** a rendering/capacity failure:
+
+### Audit findings
+
+- **No instance was ever dropped.** The `solid()` system (and the per-cell chunk/prop stores) keep instances in plain JS arrays that are packed into exactly-sized `Float32Array`s and GPU buffers sized from the data (`solidData` in `main.js` is `(nSolid + 1) * 12` floats). There is no per-mesh or total instance cap anywhere in `world.js`/`main.js`; the only fixed-size stores are marine snow (9,000 particles) and the collision grid, neither of which holds architecture. A node harness that runs the real `makeWorld` against a synthetic flat seabed (scatter counts there are upper bounds — flat terrain passes more slope checks than the real seabed — but all hand-placed set-piece counts are exact) counted **3,451 solid instances** in the previous build, including every temple/gate piece. They all rendered.
+- **They read as rock because they WERE rock.** The temple "columns", colonnade, gate pillars, Observatory ring and Signal Tower are/were **point mesas** — density-field terrain primitives, shaded by the terrain material, indistinguishable from natural rock formations. The temple "stairs / platform / lintel" were **chunk instances** (noise-displaced icospheres, material 1 rock). Worst of all, the claimed "flattening" (`ts` ≈ 0.22) **does not exist in the shader**: in `W_SOLID`, the instance `ts` field is only a texture scale (materials ≥ 2) and a distance-shrink range (materials < 1.5). The "7 flat slabs" were 7 full-size boulders ~7 m across in a row. Only the ship reads as a structure because it is a shaped mesh (planks, ribs, masts) in wood material 3.
+
+### The fix — real architectural geometry
+
+Two new procedural mesh generators in `world.js` (plus a beam variant), following the existing generators' format:
+
+- **BOX (solid id 12)** — `meshBox()`: a unit block with hard edges (each face owns its vertices → flat normals), top face inset ~6% as a chamfer. Square footprint: platforms, plinths, capitals, pedestals.
+- **BEAM (solid id 14)** — `meshBox(0.125)`: depth fixed at length/4: steps and lintels.
+- **COLUMN (solid id 13)** — `meshColumn()`: `meshLathe` profile — tapered (radiusTop/radiusBottom ≈ 0.87), 12 flutes, base + capital flares, unit height with its base at the instance origin.
+
+All architecture uses a **new material 6 ("cut stone")** in `shaders.js`: the fluke's pale palette (the intent of "mat 2 everywhere"), but smoother, with faint ashlar course lines. Material 6 exists because the vertex shader now treats the instance `ts` field as a **true local-Y scale for mat 6 only** (`lp.y *= i.c.z`) — boxes/beams/columns can finally be stretched non-uniformly (world size: BOX = `sc × (sc·ts) × sc`; BEAM depth = `sc/4`; COLUMN height = `sc·ts`, diameter ≈ `0.92·sc`). For every other material `ts` keeps its original meaning, and the fragment shader no longer reads it as a texture scale for mat 6. In `main.js` the three meshes are appended at `meshes[26–28]` and a `SOLMESH` table maps solid id → mesh index in the two solids draw loops (extended 12 → 15 ids), so manta/fish/chunk indices never shift. The `__rixxsPanelOpen` pause fix is untouched (verified in the built file).
+
+### Rebuilt structures (mesa/chunk versions removed — nothing doubles up)
+
+- **Sunken Temple** — 7 BEAM steps (6 m wide, 1.5 m deep, 0.55 m rise) up to an 11×11 m BOX platform (top = floor + 4.95 m); on it, two 10.5 m COLUMNs with plinths + capitals and a partial BEAM lintel (its broken-off end lies on the dais); a fallen COLUMN lies diagonally across the lower steps; BOX balustrade blocks line both stair edges (2 missing as before); the Fallen Guardian is now a 3-slab BOX pedestal with a toppled BEAM statue. Column capitals top out ~16.5 m above the canyon floor (~5.5 m above the About POI's anchor height, down the CLEARS corridor) — visible from the Ancient Ruins.
+- **Colonnade** — the 5 mesas are now 5 COLUMNs (9–12 m, middle one snapped at ~5 m, no capital) on BOX plinths at the same spots with the same top heights.
+- **Poseidon Gate** — 2 COLUMNs (11 m, Ø 1.3 m) on plinths + capitals + one 14.5 m BEAM lintel; opening ≈ **10.1 m wide × 12.3 m tall**; gold glint crest re-laid on the new lintel top; two BEAM approach steps. The FLY spline still threads it (samples at the gate plane: x ∈ [-3, 3.4], y ≈ -40, well inside the opening).
+- **The Observatory** — a ring of 6 COLUMNs (7–9 m) on plinths around the altar (mesa ring kept as the hill; one capital missing). The crystal stays at the centre.
+- **Signal Tower** — a BOX beacon housing (3.4 × 2.6 × 3.4 m) sunk into the spire top + a short COLUMN (4.2 m) on top, with cyan glints; the base beacon stone/glints are unchanged.
+- **Ancient Ruins** — two broken COLUMNs on plinths (4.6 m and 2.6 m) + a fallen BEAM lintel fragment by the tablet. Both columns stand 8.7 m / 13.1 m off the spawn→fluke sightline segment (harness-checked: **zero** architecture instances within 7 m of the segment), so the corridor rule is untouched and the fluke is unmodified.
+
+### Verification (code/count/geometry level — no WebGPU screenshot is possible in the VM)
+
+- Harness counts after the rebuild: **BOX 48, COLUMN 19, BEAM 14 = 81 architecture instances** (matches the placement code exactly: e.g. COLUMNs = 2 ruins + 6 observatory + 1 tower + 2 temple + 1 fallen + 5 colonnade + 2 gate); the 31 replaced chunk instances are gone from meshes 0–3; total solids 3,501.
+- FLY clearance for all 81 (bounding-sphere for boxes/beams, axis-segment distance for columns): worst is the gate lintel at **+1.48 m** (conservative sphere; the spline actually passes ~8 m under its underside through the opening) and the gate approach step at +1.49 m; gate columns +3.18/+4.02 m; temple platform +7.89 m; everything else ≥ +3 m.
+- `node --check` passes `world.js`, `main.js`, `shaders.js` and both script blocks extracted from the final built `index.html` (readable and minified). Built HUD still reads **"Discovered 0 / 15"**; `__rixxsPanelOpen` present 4×.
+- Build: **129.6 kB minified** (49.7 kB gzipped), **132,848 bytes** on disk, git blob SHA **`7f308f8ed1a38957f13e5ff1098f5bb4f1e5a2de`**. NOTE: repo `RXSofc/OCEANNN`'s `index.html` must be updated with this build for the live Pages site to change.
+
 ## Controls
 
 Unchanged from Abyssal Garden: **WASD** swim, **mouse** look, **Q / E** down / up, **Shift** faster, **1–6** viewpoints, **Esc** menu, **M** mute, **H** stats. Touch: hold to swim, slide to steer, second finger faster — plus a tap **Inspect** button on the discovery prompt. **E** (or tap) at a discovery prompt opens its panel.
