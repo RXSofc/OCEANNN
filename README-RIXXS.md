@@ -295,6 +295,23 @@ Verified build sizes: unmodified upstream — 97.2 kB minified / 154.7 kB readab
 
 The whole site is the single built `index.html`. Commit it (with `LICENSE` and this file) and enable Pages on the branch — no build step needed on the server. Rebuild locally after editing content in `source/` and commit the new `index.html`.
 
+## Changelog — Bedah #2.1: ship artifacts readability pass (2026-12-04)
+
+Playtest verdict on the double-bedah build (blob `a920d30b`, live via Ariiq's own upload, commit `1c2442c`): *"sunken ship nya blum ada perubahan"*. Investigation, in order:
+
+1. **The build was never the problem.** Repo + Pages both serve `a920d30b` (verified by download + blob SHA), and a fresh rebuild from source on 2026-12-04 reproduced `a920d30b` byte-for-byte — the Bedah #2 code is unconditionally in the live file.
+2. **A browser-driven swim to the chest** (Chrome extension, HUD-guided to (59.2,-21.8,7.7), ~2 m from the chest point) failed to identify it — pointer lock never engaged, so its views are weak evidence — but from above at 11 m it did record *"a dark box on a platform with pale round discs beside it"*: the chest + plinth + coins, present but not reading as a chest.
+3. **Conclusion: readability, not existence.** A 1.5 m dark-wood box on a dark deck in blue water is camouflage; 0.3 m coins are invisible past a few metres; the grey stone anchor sits on a grey seabed.
+
+Fixes (all inside the existing Bedah #2 blocks in `world.js`, no POIs moved):
+
+- **Treasure chest**: body 1.5 → 2.3 m, two-tier plinth (5.6 m step + 4.4 m top), lid/straps/clasp rescaled to match; mouth glow 8 → 18 glints at ~2× size, new sparkle halo over the chest, spill cascade 12 → 22, spill pool 10 → 18, coin pile in front 12 → 22 coins at 0.36–0.5 m.
+- **Coin pile**: coins 0.26–0.36 → 0.4–0.55 m, ring counts up (36 → 44), glints 42 → 60 at up to 0.085 size; west-slope spill coins likewise.
+- **Great Anchor**: shank 4.4 → 5.4 m and thicker (0.6 → 0.8), stock 2.3 → 3.0 m, flukes 2.6 → 3.2 m, crown-ring and chain glints ~1.6× bigger, plus a gold glint ring on the seabed around the base.
+- Broken-crate spill coins scaled to match (0.24–0.32 → 0.34–0.46 m).
+
+**Built `index.html`: 138,554 bytes, git blob SHA `e050d47405df733dd5c926961724b014c9a96248`** (pushed to OCEANNN at Ariiq's go-ahead, 2026-12-04).
+
 ## Requirements & fallback
 
 This build needs a **WebGPU** browser: desktop Chrome/Edge, or Android Chrome with WebGPU enabled. On other browsers the engine shows its “This scene needs WebGPU” message. The previous Three.js/WebGL version in `~/workspace/rixxs-beneath-the-surface/` remains the fallback build for non-WebGPU browsers.
